@@ -125,7 +125,7 @@ function ensurePanelStyles(): void {
   style.id = PANEL_STYLE_ID;
   style.textContent = `
     #${PANEL_ID} {
-      margin-top: 18px;
+      margin-top: 16px;
       padding: 16px;
       border-radius: 12px;
       border: 1px solid var(--border, rgb(128 128 128 / 22%));
@@ -134,6 +134,15 @@ function ensurePanelStyles(): void {
       font-size: 13px;
       line-height: 1.45;
       box-sizing: border-box;
+      width: 100%;
+    }
+    #${PANEL_ID}.ae-flat {
+      margin-top: 8px;
+      padding: 16px 0 0;
+      border: 0;
+      border-top: 1px solid var(--border, rgb(128 128 128 / 20%));
+      border-radius: 0;
+      background: transparent;
     }
     #${PANEL_ID} .ae-head {
       display: flex;
@@ -258,9 +267,14 @@ function ensurePanelStyles(): void {
       color: var(--muted-foreground, rgb(128 128 128 / 80%));
       min-height: 16px;
     }
+    #${PANEL_ID} .ae-notice-meta {
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--muted-foreground, rgb(128 128 128 / 80%));
+    }
     #${PANEL_ID} .ae-notice-input {
       width: 100%;
-      margin-top: 8px;
+      margin-top: 4px;
       height: 28px;
       padding: 0 8px;
       border-radius: 6px;
@@ -283,11 +297,12 @@ function ensurePanelStyles(): void {
   document.head.appendChild(style);
 }
 
-export function mountExtras(initialState: ExtrasRuntimeState): void {
+export function mountExtras(initialState: ExtrasRuntimeState, injectedBridge?: ExtrasBridge | null): void {
   if (window.top !== window || !['127.0.0.1', 'localhost'].includes(location.hostname)) {
     return;
   }
 
+  const bridge: ExtrasBridge | null = injectedBridge ?? window.antigravityExtras ?? null;
   let currentState: ExtrasRuntimeState = initialState;
   let statusMessage = '';
   let saveTimer: number | undefined;
@@ -309,12 +324,12 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
   }
 
   async function commit(patch: Partial<ExtrasRuntimeState>): Promise<void> {
-    if (!window.antigravityExtras) {
+    if (!bridge) {
       setStatus('Live saving unavailable in preview mode.');
       return;
     }
     try {
-      currentState = await window.antigravityExtras.saveState(patch);
+      currentState = await bridge.saveState(patch);
       applyStyles();
       syncAllGutters();
       setStatus('Saved live to config.json');
@@ -385,9 +400,12 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
     pickBtn.className = 'ae-btn ae-primary';
     pickBtn.textContent = cfg.dataUrl ? 'Change image' : 'Choose image';
     pickBtn.addEventListener('click', async () => {
-      if (!window.antigravityExtras) return;
+      if (!bridge) {
+        setStatus('Live saving unavailable in preview mode.');
+        return;
+      }
       try {
-        currentState = await window.antigravityExtras.pickImage(target);
+        currentState = await bridge.pickImage(target);
         applyStyles();
         syncAllGutters();
         refreshPanel();
@@ -403,8 +421,8 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
     clearBtn.textContent = 'Clear';
     clearBtn.disabled = !cfg.dataUrl;
     clearBtn.addEventListener('click', async () => {
-      if (!window.antigravityExtras) return;
-      currentState = await window.antigravityExtras.clearImage(target);
+      if (!bridge) return;
+      currentState = await bridge.clearImage(target);
       applyStyles();
       syncAllGutters();
       refreshPanel();
@@ -417,7 +435,14 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
     const grid = document.createElement('div');
     grid.className = 'ae-grid';
 
-    const makeRange = (labelText: string, value: number, min: number, max: number, onInput: (v: number) => void) => {
+    const makeRange = (
+      labelText: string,
+      value: number,
+      min: number,
+      max: number,
+      format: (v: number) => string,
+      onInput: (v: number) => void,
+    ) => {
       const wrap = document.createElement('label');
       wrap.className = 'ae-field';
       const head = document.createElement('span');
@@ -425,7 +450,7 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
       nameSpan.textContent = labelText;
       const valSpan = document.createElement('span');
       valSpan.className = 'ae-val';
-      valSpan.textContent = `${value}px`;
+      valSpan.textContent = format(value);
       head.append(nameSpan, valSpan);
       const input = document.createElement('input');
       input.type = 'range';
@@ -434,27 +459,34 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
       input.value = String(Math.min(max, Math.max(min, value)));
       input.addEventListener('input', () => {
         const next = Number(input.value);
-        valSpan.textContent = `${next}px`;
+        valSpan.textContent = format(next);
         onInput(next);
       });
       wrap.append(head, input);
       return wrap;
     };
 
-    const sizeControl = makeRange('Size', cfg.size, 20, 64, next => {
+    const sizeControl = makeRange('Size', cfg.size, 20, 64, v => `${v}px`, next => {
       currentState[target].size = next;
       applyStyles();
       syncAllGutters();
       scheduleSave({ [target]: { ...currentState[target], size: next } });
     });
 
-    const radiusControl = makeRange('Radius', Math.min(cfg.borderRadius, 32), 0, 32, next => {
-      const stored = next >= 32 ? 999 : next;
-      currentState[target].borderRadius = stored;
-      preview.style.borderRadius = `${Math.min(stored, 18)}px`;
-      applyStyles();
-      scheduleSave({ [target]: { ...currentState[target], borderRadius: stored } });
-    });
+    const radiusControl = makeRange(
+      'Radius',
+      Math.min(cfg.borderRadius, 32),
+      0,
+      32,
+      v => (v >= 32 ? 'Round' : `${v}px`),
+      next => {
+        const stored = next >= 32 ? 999 : next;
+        currentState[target].borderRadius = stored;
+        preview.style.borderRadius = `${Math.min(stored, 18)}px`;
+        applyStyles();
+        scheduleSave({ [target]: { ...currentState[target], borderRadius: stored } });
+      },
+    );
 
     const bgWrap = document.createElement('label');
     bgWrap.className = 'ae-field';
@@ -478,10 +510,32 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
     parent.appendChild(section);
   }
 
-  function buildPanel(): HTMLElement {
+  function findAppearanceCardContainer(anchor: HTMLElement): HTMLElement | null {
+    let cur: HTMLElement | null = anchor.parentElement;
+    let depth = 0;
+    while (cur && depth < 6) {
+      const style = getComputedStyle(cur);
+      const hasBorder =
+        Number.parseFloat(style.borderTopWidth) > 0 &&
+        Number.parseFloat(style.borderBottomWidth) > 0 &&
+        Number.parseFloat(style.borderLeftWidth) > 0 &&
+        Number.parseFloat(style.borderRightWidth) > 0;
+      const radius = Number.parseFloat(style.borderTopLeftRadius);
+      if (hasBorder && radius >= 6) {
+        return cur;
+      }
+      if (cur.matches('[data-testid="settings-main-scroller"]')) break;
+      cur = cur.parentElement;
+      depth++;
+    }
+    return null;
+  }
+
+  function buildPanel(flat = false): HTMLElement {
     ensurePanelStyles();
     const card = document.createElement('section');
     card.id = PANEL_ID;
+    if (flat) card.classList.add('ae-flat');
 
     const head = document.createElement('div');
     head.className = 'ae-head';
@@ -520,16 +574,20 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
     });
     noticeRow.append(noticeLeft, noticeToggle);
 
+    const fallbackMeta = document.createElement('div');
+    fallbackMeta.className = 'ae-notice-meta';
+    fallbackMeta.textContent = 'Fallback text (used only when a reply cannot be read)';
+
     const fallbackInput = document.createElement('input');
     fallbackInput.type = 'text';
     fallbackInput.className = 'ae-notice-input';
     fallbackInput.value = currentState.notice.fallbackBody;
-    fallbackInput.placeholder = 'Fallback notification text';
+    fallbackInput.placeholder = 'Task finished. Click to view the reply.';
     fallbackInput.addEventListener('change', () => {
       currentState.notice.fallbackBody = fallbackInput.value.trim() || 'Task finished. Click to view the reply.';
       void commit({ notice: { ...currentState.notice } });
     });
-    noticeSec.append(noticeRow, fallbackInput);
+    noticeSec.append(noticeRow, fallbackMeta, fallbackInput);
     card.appendChild(noticeSec);
 
     const status = document.createElement('div');
@@ -543,14 +601,19 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
   function refreshPanel(): void {
     const existing = document.getElementById(PANEL_ID);
     if (!existing) return;
-    existing.replaceWith(buildPanel());
+    existing.replaceWith(buildPanel(existing.classList.contains('ae-flat')));
   }
 
   function mountPanelIfOnAppearance(): void {
     if (document.getElementById(PANEL_ID)) return;
     const anchor = document.querySelector<HTMLElement>(APPEARANCE_ANCHOR);
     if (!anchor || !anchor.parentElement) return;
-    anchor.insertAdjacentElement('afterend', buildPanel());
+    const outerCard = findAppearanceCardContainer(anchor);
+    if (outerCard && outerCard.parentElement) {
+      outerCard.insertAdjacentElement('afterend', buildPanel(false));
+    } else {
+      anchor.insertAdjacentElement('afterend', buildPanel(true));
+    }
   }
 
   const aiTracked = new Map<HTMLElement, HTMLElement[]>();
@@ -644,8 +707,8 @@ export function mountExtras(initialState: ExtrasRuntimeState): void {
       }
     }).observe(document.body, { childList: true, subtree: true });
 
-    if (window.antigravityExtras) {
-      void window.antigravityExtras.getState().then(liveState => {
+    if (bridge) {
+      void bridge.getState().then(liveState => {
         if (!liveState) return;
         currentState = liveState;
         applyStyles();

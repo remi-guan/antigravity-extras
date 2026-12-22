@@ -175,11 +175,9 @@ export function patchPreloadSource(
   return `${baseText}\n${AVATAR_START}
 ;(() => {
 ${preloadBridgeBundle}
-__aePreloadBridge.exposeExtrasBridge();
-})();
-;(() => {
+const __aeBridge = __aePreloadBridge.exposeExtrasBridge();
 ${avatarRuntimeBundle}
-__aeAvatarRuntime.mountExtras(${initialStateJson});
+__aeAvatarRuntime.mountExtras(${initialStateJson}, __aeBridge);
 })();
 ${AVATAR_END}\n`;
 }
