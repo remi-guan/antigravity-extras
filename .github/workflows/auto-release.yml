@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL "${{ steps.manifest.outputs.url }}" -o /tmp/Antigravity.zip
-          ACTUAL_SHA=$(openssl dgst -sha512 -binary /tmp/Antigravity.zip | base64)
+          ACTUAL_SHA=$(openssl dgst -sha512 -binary /tmp/Antigravity.zip | openssl base64 -A)
           if [ -n "${{ steps.manifest.outputs.sha512 }}" ] && [ "$ACTUAL_SHA" != "${{ steps.manifest.outputs.sha512 }}" ]; then
             echo "SHA512 mismatch! expected=${{ steps.manifest.outputs.sha512 }} actual=$ACTUAL_SHA" >&2
             exit 1
