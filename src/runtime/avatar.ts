@@ -36,7 +36,6 @@ const PANEL_STYLE_ID = 'agy-extras-panel-style';
 const PANEL_ID = 'agy-extras-appearance-card';
 const REPLY_SELECTOR = '[data-testid="agent-response"]';
 const USER_MSG_SELECTOR = '[data-testid="user-message"]';
-const USER_FRAME_CLASS = 'agy-user-bubble-frame';
 const APPEARANCE_ANCHOR = '#appearance-seasonal-touches, [data-testid="seasonal-touches-setting-row"]';
 
 function safeCssUrl(dataUrl: string): string {
@@ -89,22 +88,21 @@ function buildAvatarCss(state: ExtrasRuntimeState): string {
   if (state.userAvatar.enabled && state.userAvatar.dataUrl) {
     const { size, gap, borderRadius, background, borderColor, dataUrl } = state.userAvatar;
     const stride = size + gap;
-    const frameSel = `${USER_MSG_SELECTOR} > .${USER_FRAME_CLASS}`;
 
     chunks.push(`
-      ${frameSel} {
+      ${USER_MSG_SELECTOR} {
         position: relative;
-        overflow: visible;
+        box-sizing: border-box;
         --ae-user-size: ${size}px;
-        min-height: var(--ae-user-size);
+        min-height: calc(var(--ae-user-size) + 2px);
       }
-      ${USER_MSG_SELECTOR}:not([data-ae-user-gutter]) > .${USER_FRAME_CLASS} {
-        margin-inline-end: ${stride}px;
+      ${USER_MSG_SELECTOR}:not([data-ae-user-gutter]) {
+        padding-inline-end: ${stride}px;
       }
-      ${frameSel}::after {
+      ${USER_MSG_SELECTOR}::after {
         content: "";
         position: absolute;
-        inset-inline-end: -${stride}px;
+        inset-inline-end: var(--ae-user-offset, 0px);
         top: 2px;
         width: var(--ae-user-size);
         height: var(--ae-user-size);
@@ -112,6 +110,9 @@ function buildAvatarCss(state: ExtrasRuntimeState): string {
         background: ${background} url("${safeCssUrl(dataUrl)}") center / cover no-repeat;
         box-shadow: inset 0 0 0 1px ${borderColor};
         pointer-events: none;
+      }
+      ${USER_MSG_SELECTOR}[data-ae-user-gutter] {
+        --ae-user-offset: -${stride}px;
       }
     `);
   }
@@ -634,13 +635,11 @@ export function mountExtras(initialState: ExtrasRuntimeState, injectedBridge?: E
     const userStride = currentState.userAvatar.size + currentState.userAvatar.gap;
     const userUpdates: Array<[HTMLElement, boolean]> = [];
     for (const [row, clipEdges] of userTracked) {
-      const frame = row.querySelector<HTMLElement>(`.${USER_FRAME_CLASS}`);
-      if (!frame) continue;
       const rightBound = Math.min(
         window.innerWidth,
         ...clipEdges.map(el => el.getBoundingClientRect().right),
       );
-      userUpdates.push([row, rightBound - frame.getBoundingClientRect().right >= userStride + 4]);
+      userUpdates.push([row, rightBound - row.getBoundingClientRect().right >= userStride + 4]);
     }
     for (const [row, fits] of userUpdates) {
       row.toggleAttribute('data-ae-user-gutter', fits);
