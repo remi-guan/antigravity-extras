@@ -403,8 +403,9 @@ export function buildApp(config: ExtrasConfig, options: BuildOptions = {}): Buil
   let backupApp: string | undefined;
 
   if (fs.existsSync(destination)) {
-    fs.mkdirSync(config.app.backupDir, { recursive: true });
-    backupApp = path.join(config.app.backupDir, `${path.basename(destination, '.app')}-${formatTimestamp()}.app`);
+    const backupFolder = path.join(config.app.backupDir, formatTimestamp());
+    fs.mkdirSync(backupFolder, { recursive: true });
+    backupApp = path.join(backupFolder, path.basename(destination));
     fs.renameSync(destination, backupApp);
   }
 
