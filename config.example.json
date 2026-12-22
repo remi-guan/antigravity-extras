@@ -13,17 +13,17 @@
     "size": 40,
     "gap": 12,
     "borderRadius": 6,
-    "background": "#eeeaff",
+    "background": "transparent",
     "borderColor": "rgb(126 108 203 / 24%)"
   },
   "userAvatar": {
     "enabled": false,
     "source": "~/.gemini/antigravity-extras/user-avatar.png",
-    "size": 32,
+    "size": 40,
     "gap": 10,
-    "borderRadius": 999,
+    "borderRadius": 6,
     "background": "transparent",
-    "borderColor": "rgb(148 163 184 / 35%)"
+    "borderColor": "rgb(148 163 184 / 30%)"
   },
   "icon": {
     "enabled": true,
@@ -32,7 +32,6 @@
   },
   "notice": {
     "enabled": true,
-    "fallbackBody": "Task finished. Click to view the reply.",
     "maxLength": 1000,
     "retryDelaysMs": [0, 150, 300, 600, 1200, 2000],
     "staleTranscriptMs": 30000,

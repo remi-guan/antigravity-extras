@@ -90,21 +90,20 @@ function buildState(configPath: string) {
       size: clamp(avatar.size, 40, 16, 128),
       gap: clamp(avatar.gap, 12, 0, 64),
       borderRadius: clamp(avatar.borderRadius, 6, 0, 999),
-      background: str(avatar.background, '#eeeaff'),
+      background: str(avatar.background, 'transparent'),
       borderColor: str(avatar.borderColor, 'rgb(126 108 203 / 24%)'),
     },
     userAvatar: {
       enabled: bool(userAvatar.enabled, false),
       dataUrl: toDataUrl(resolveSrc(userAvatar.source)),
-      size: clamp(userAvatar.size, 32, 16, 128),
+      size: clamp(userAvatar.size, 40, 16, 128),
       gap: clamp(userAvatar.gap, 10, 0, 64),
-      borderRadius: clamp(userAvatar.borderRadius, 999, 0, 999),
+      borderRadius: clamp(userAvatar.borderRadius, 6, 0, 999),
       background: str(userAvatar.background, 'transparent'),
-      borderColor: str(userAvatar.borderColor, 'rgb(148 163 184 / 35%)'),
+      borderColor: str(userAvatar.borderColor, 'rgb(148 163 184 / 30%)'),
     },
     notice: {
       enabled: bool(notice.enabled, true),
-      fallbackBody: str(notice.fallbackBody, 'Task finished. Click to view the reply.'),
     },
     configPath,
   };
@@ -148,8 +147,8 @@ export function registerExtrasIpcHandlers(
       const incoming = p as Record<string, unknown>;
       const existing = (current[key] as Record<string, unknown> | undefined) ?? {};
       const defaults = key === 'avatar'
-        ? { size: 40, gap: 12, borderRadius: 6, background: '#eeeaff', borderColor: 'rgb(126 108 203 / 24%)', enabled: true }
-        : { size: 32, gap: 10, borderRadius: 999, background: 'transparent', borderColor: 'rgb(148 163 184 / 35%)', enabled: false };
+        ? { size: 40, gap: 12, borderRadius: 6, background: 'transparent', borderColor: 'rgb(126 108 203 / 24%)', enabled: true }
+        : { size: 40, gap: 10, borderRadius: 6, background: 'transparent', borderColor: 'rgb(148 163 184 / 30%)', enabled: false };
       current[key] = {
         ...existing,
         enabled: bool(incoming.enabled, bool(existing.enabled, defaults.enabled)),
@@ -164,11 +163,12 @@ export function registerExtrasIpcHandlers(
     if (patch.notice && typeof patch.notice === 'object' && !Array.isArray(patch.notice)) {
       const incoming = patch.notice as Record<string, unknown>;
       const existing = (current.notice as Record<string, unknown> | undefined) ?? {};
-      current.notice = {
+      const nextNotice: Record<string, unknown> = {
         ...existing,
         enabled: bool(incoming.enabled, bool(existing.enabled, true)),
-        fallbackBody: str(incoming.fallbackBody, str(existing.fallbackBody, 'Task finished. Click to view the reply.')).slice(0, 200),
       };
+      delete nextNotice.fallbackBody;
+      current.notice = nextNotice;
     }
 
     writeConfig(configPath, current);

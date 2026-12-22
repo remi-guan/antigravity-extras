@@ -36,7 +36,6 @@ export interface ExtrasRuntimeState {
   userAvatar: AvatarSideRuntimeConfig;
   notice: {
     enabled: boolean;
-    fallbackBody: string;
   };
   configPath: string;
 }
@@ -58,7 +57,6 @@ export interface SidecarNoticeConfig {
 
 export interface NoticeConfig {
   enabled: boolean;
-  fallbackBody: string;
   maxLength: number;
   retryDelaysMs: number[];
   staleTranscriptMs: number;
@@ -68,7 +66,6 @@ export interface NoticeConfig {
 export interface NoticeRuntimeConfig {
   enabled?: boolean;
   configPath?: string;
-  fallbackBody: string;
   maxLength: number;
   retryDelaysMs: number[];
   staleTranscriptMs: number;
@@ -104,17 +101,17 @@ export const DEFAULT_CONFIG: ExtrasConfig = {
     size: 40,
     gap: 12,
     borderRadius: 6,
-    background: '#eeeaff',
+    background: 'transparent',
     borderColor: 'rgb(126 108 203 / 24%)',
   },
   userAvatar: {
     enabled: false,
     source: '',
-    size: 32,
+    size: 40,
     gap: 10,
-    borderRadius: 999,
+    borderRadius: 6,
     background: 'transparent',
-    borderColor: 'rgb(148 163 184 / 35%)',
+    borderColor: 'rgb(148 163 184 / 30%)',
   },
   icon: {
     enabled: true,
@@ -123,7 +120,6 @@ export const DEFAULT_CONFIG: ExtrasConfig = {
   },
   notice: {
     enabled: true,
-    fallbackBody: 'Task finished. Click to view the reply.',
     maxLength: 1000,
     retryDelaysMs: [0, 150, 300, 600, 1200, 2000],
     staleTranscriptMs: 30_000,
@@ -263,7 +259,6 @@ export function resolveConfig(raw: unknown, baseDir?: string): ExtrasConfig {
     },
     notice: {
       enabled: asBoolean(notice.enabled, DEFAULT_CONFIG.notice.enabled, 'notice.enabled'),
-      fallbackBody: asString(notice.fallbackBody, DEFAULT_CONFIG.notice.fallbackBody, 'notice.fallbackBody'),
       maxLength: asNumber(notice.maxLength, DEFAULT_CONFIG.notice.maxLength, 'notice.maxLength', 16, 5000),
       retryDelaysMs: asNumberArray(notice.retryDelaysMs, DEFAULT_CONFIG.notice.retryDelaysMs, 'notice.retryDelaysMs'),
       staleTranscriptMs: asNumber(
@@ -306,7 +301,6 @@ export function toNoticeRuntimeConfig(notice: NoticeConfig, configPath?: string)
   const base: NoticeRuntimeConfig = {
     enabled: notice.enabled,
     configPath,
-    fallbackBody: notice.fallbackBody,
     maxLength: notice.maxLength,
     retryDelaysMs: notice.retryDelaysMs,
     staleTranscriptMs: notice.staleTranscriptMs,
@@ -363,7 +357,6 @@ export function toExtrasRuntimeState(config: ExtrasConfig, configPath: string): 
     },
     notice: {
       enabled: config.notice.enabled,
-      fallbackBody: config.notice.fallbackBody,
     },
     configPath,
   };

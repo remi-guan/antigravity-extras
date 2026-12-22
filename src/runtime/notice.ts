@@ -14,7 +14,6 @@ export interface SidecarNoticeRuntimeConfig {
 export interface NoticeRuntimeConfig {
   enabled?: boolean;
   configPath?: string;
-  fallbackBody: string;
   maxLength: number;
   retryDelaysMs: number[];
   staleTranscriptMs: number;
@@ -125,17 +124,13 @@ export function createNoticeHandler(config: NoticeRuntimeConfig, overrides?: Par
 
   return async function handleNotice(options: NotificationOptions): Promise<NotificationOptions | null> {
     let enabled = config.enabled ?? true;
-    let fallbackBody = config.fallbackBody;
 
     if (config.configPath) {
       try {
         const live = JSON.parse(await deps.readFile(config.configPath, 'utf8')) as {
-          notice?: { enabled?: boolean; fallbackBody?: string };
+          notice?: { enabled?: boolean };
         };
         if (typeof live.notice?.enabled === 'boolean') enabled = live.notice.enabled;
-        if (typeof live.notice?.fallbackBody === 'string' && live.notice.fallbackBody.trim()) {
-          fallbackBody = live.notice.fallbackBody;
-        }
       } catch {
         // Fall back to baked-in runtime config.
       }
@@ -151,14 +146,13 @@ export function createNoticeHandler(config: NoticeRuntimeConfig, overrides?: Par
     const root = path.join(deps.homedir(), '.gemini', 'antigravity');
     const id = options.payload?.cascadeId ?? completion?.[1];
     const fromSidecarPrefix = Boolean(sidecarPrefixRe && sidecarPrefixRe.test(options.body ?? ''));
-    const fallback: NotificationOptions = { ...options, body: fallbackBody };
 
     if (
       typeof id !== 'string' ||
       !UUID_RE.test(id) ||
       (completion?.[1] && completion[1].toLowerCase() !== id.toLowerCase())
     ) {
-      return fromSidecarPrefix ? null : fallback;
+      return null;
     }
 
     const started = deps.now();
@@ -200,7 +194,7 @@ export function createNoticeHandler(config: NoticeRuntimeConfig, overrides?: Par
         const row = parseLastReply(raw, silentReportId, stepCount);
         if (!row?.content) continue;
         const body = formatExcerpt(row.content, maxLen, suppressRes);
-        if (!body) return isSidecar ? null : fallback;
+        if (!body) return null;
         return {
           ...options,
           title: isSidecar && config.sidecar ? config.sidecar.title : options.title,
@@ -212,6 +206,6 @@ export function createNoticeHandler(config: NoticeRuntimeConfig, overrides?: Par
       }
     }
 
-    return isSidecar ? null : fallback;
+    return null;
   };
 }

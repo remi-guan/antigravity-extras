@@ -13,7 +13,6 @@ export interface ExtrasRuntimeState {
   userAvatar: AvatarSideRuntimeConfig;
   notice: {
     enabled: boolean;
-    fallbackBody: string;
   };
   configPath: string;
 }
@@ -88,31 +87,28 @@ function buildAvatarCss(state: ExtrasRuntimeState): string {
   if (state.userAvatar.enabled && state.userAvatar.dataUrl) {
     const { size, gap, borderRadius, background, borderColor, dataUrl } = state.userAvatar;
     const stride = size + gap;
+    const frameSel = `${USER_MSG_SELECTOR} .agy-user-bubble-frame`;
 
     chunks.push(`
-      ${USER_MSG_SELECTOR} {
-        position: relative;
-        box-sizing: border-box;
-        --ae-user-size: ${size}px;
-        min-height: calc(var(--ae-user-size) + 2px);
-      }
       ${USER_MSG_SELECTOR}:not([data-ae-user-gutter]) {
         padding-inline-end: ${stride}px;
       }
-      ${USER_MSG_SELECTOR}::after {
+      ${frameSel} {
+        position: relative;
+        overflow: visible;
+        --ae-user-size: ${size}px;
+      }
+      ${frameSel}::after {
         content: "";
         position: absolute;
-        inset-inline-end: var(--ae-user-offset, 0px);
-        top: 2px;
+        inset-inline-end: -${stride}px;
+        top: 0;
         width: var(--ae-user-size);
         height: var(--ae-user-size);
         border-radius: ${borderRadius}px;
         background: ${background} url("${safeCssUrl(dataUrl)}") center / cover no-repeat;
         box-shadow: inset 0 0 0 1px ${borderColor};
         pointer-events: none;
-      }
-      ${USER_MSG_SELECTOR}[data-ae-user-gutter] {
-        --ae-user-offset: -${stride}px;
       }
     `);
   }
@@ -574,21 +570,7 @@ export function mountExtras(initialState: ExtrasRuntimeState, injectedBridge?: E
       void commit({ notice: { ...currentState.notice } });
     });
     noticeRow.append(noticeLeft, noticeToggle);
-
-    const fallbackMeta = document.createElement('div');
-    fallbackMeta.className = 'ae-notice-meta';
-    fallbackMeta.textContent = 'Fallback text (used only when a reply cannot be read)';
-
-    const fallbackInput = document.createElement('input');
-    fallbackInput.type = 'text';
-    fallbackInput.className = 'ae-notice-input';
-    fallbackInput.value = currentState.notice.fallbackBody;
-    fallbackInput.placeholder = 'Task finished. Click to view the reply.';
-    fallbackInput.addEventListener('change', () => {
-      currentState.notice.fallbackBody = fallbackInput.value.trim() || 'Task finished. Click to view the reply.';
-      void commit({ notice: { ...currentState.notice } });
-    });
-    noticeSec.append(noticeRow, fallbackMeta, fallbackInput);
+    noticeSec.append(noticeRow);
     card.appendChild(noticeSec);
 
     const status = document.createElement('div');

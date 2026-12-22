@@ -4,7 +4,6 @@ import { createNoticeHandler, type NoticeRuntimeConfig } from '../src/runtime/no
 
 const id = '01234567-1234-1234-1234-123456789abc';
 const baseConfig: NoticeRuntimeConfig = {
-  fallbackBody: 'Task finished. Click to view the reply.',
   maxLength: 1000,
   retryDelaysMs: [0, 10, 20, 30],
   staleTranscriptMs: 30_000,
@@ -57,7 +56,7 @@ test('retries partial JSON lines and waits for the matching turn', async () => {
   assert.equal(result?.body, 'Actual reply');
 });
 
-test('never leaks old turns, tool calls, thinking, or stale transcripts', async () => {
+test('suppresses notification instead of sending fallback text when reply is missing or stale', async () => {
   for (const rows of [
     [prev],
     [prev, user],
@@ -65,11 +64,9 @@ test('never leaks old turns, tool calls, thinking, or stale transcripts', async 
     [{ ...reply, content: '' }],
     [{ ...reply, status: 'RUNNING' }],
   ]) {
-    const result = await createMockHandler({ logs: [log(...rows)] })(event);
-    assert.equal(result?.body, baseConfig.fallbackBody);
+    assert.equal(await createMockHandler({ logs: [log(...rows)] })(event), null);
   }
-  const stale = await createMockHandler({ logs: [log(reply)], ageMs: 60_000 })(event);
-  assert.equal(stale?.body, baseConfig.fallbackBody);
+  assert.equal(await createMockHandler({ logs: [log(reply)], ageMs: 60_000 })(event), null);
 });
 
 test('sidecar suppression and custom title apply only when configured', async () => {
@@ -104,11 +101,10 @@ test('sidecar suppression and custom title apply only when configured', async ()
   assert.equal(ordinary?.body, longText);
 });
 
-test('unrelated notifications pass through and mismatched cascadeId falls back safely', async () => {
+test('unrelated notifications pass through and mismatched cascadeId is skipped', async () => {
   const other = { ...event, id: 'permission', body: 'Approval needed' };
   const handler = createMockHandler({ logs: [log(reply)] });
   assert.equal(await handler(other), other);
 
-  const mismatched = await handler({ ...event, payload: { cascadeId: id.replace('0', '1') } });
-  assert.equal(mismatched?.body, baseConfig.fallbackBody);
+  assert.equal(await handler({ ...event, payload: { cascadeId: id.replace('0', '1') } }), null);
 });
