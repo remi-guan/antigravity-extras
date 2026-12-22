@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   check-and-release:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -75,7 +75,7 @@ jobs:
             exit 1
           fi
           rm -rf /tmp/agy-test && mkdir -p /tmp/agy-test
-          ditto -x -k /tmp/Antigravity.zip /tmp/agy-test
+          unzip -q /tmp/Antigravity.zip -d /tmp/agy-test
           APP_PATH=$(find /tmp/agy-test -maxdepth 2 -name "Antigravity.app" | head -n 1)
           echo "Testing compatibility against: $APP_PATH"
           node dist/cli.js doctor --app "$APP_PATH" --json > /tmp/doctor.json

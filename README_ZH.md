@@ -59,7 +59,7 @@ sh ./install.sh
 
 仓库配置了每日定时的 GitHub Actions（`.github/workflows/auto-release.yml`）：
 
-1. 每天检查官方 Antigravity macOS 更新清单，发现新版后在 `macos-latest` 下载并校验 SHA-512。
+1. 每天检查官方 Antigravity macOS 更新清单，发现新版后在 `ubuntu-latest` 下载并校验 SHA-512。
 2. 自动运行单元测试、`doctor` 兼容体检（`ipcHandlers.js` 锚点、`Assets.car` 检查）以及 `--dry-run` 打包验证。
 3. 验证通过自动发布轻量化 GitHub Release（`dist/` + `install.sh` + `compat.json`）；若上游改动导致兼容失败，自动开 Issue 提醒修复。
 

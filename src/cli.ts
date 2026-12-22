@@ -77,7 +77,7 @@ async function main(): Promise<void> {
       console.log(`Preload:    ${report.hasPreloadFile ? 'OK' : 'FAIL'}`);
       console.log(`IPC hooks:  ${report.ipcAnchorsOk ? 'OK' : 'FAIL'}`);
       console.log(`Assets.car: ${report.assetsCarStatus}`);
-      console.log(`Entitlements: ${report.entitlementsPresent ? 'present' : 'empty'}`);
+      console.log(`Entitlements: ${report.entitlementsPresent === 'skipped' ? 'skipped (non-macOS)' : report.entitlementsPresent ? 'present' : 'empty'}`);
       console.log(`Markers:    avatar=${report.patchedMarkers.avatar}, notice=${report.patchedMarkers.notice}, bridge=${report.patchedMarkers.bridge}`);
     }
     if (!report.headerChecksumValid || !report.hasPreloadFile || !report.ipcAnchorsOk || report.assetsCarStatus === 'unexpected-assets') {

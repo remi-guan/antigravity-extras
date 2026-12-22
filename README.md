@@ -59,7 +59,7 @@ Open **`~/Applications/Antigravity Extras.app`**, then go to **Settings › Appe
 
 A scheduled GitHub Actions workflow (`.github/workflows/auto-release.yml`) checks the official Antigravity macOS manifest daily:
 
-1. Detects any new Antigravity version and downloads it inside a `macos-latest` runner with SHA-512 verification.
+1. Detects any new Antigravity version and downloads it inside an `ubuntu-latest` runner with SHA-512 verification.
 2. Runs unit tests, `doctor` compatibility checks (`ipcHandlers.js` anchors, `Assets.car` catalog check), and a `--dry-run` ASAR rebuild.
 3. Publishes a lightweight GitHub Release (`dist/` + `install.sh` + `compat.json`) when compatible, or opens a GitHub Issue automatically if Google changes an anchor.
 

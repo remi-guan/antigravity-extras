@@ -29,8 +29,8 @@ export interface DoctorReport {
   headerChecksumValid: boolean;
   ipcAnchorsOk: boolean;
   hasPreloadFile: boolean;
-  assetsCarStatus: 'missing' | 'icons-only' | 'unexpected-assets';
-  entitlementsPresent: boolean;
+  assetsCarStatus: 'missing' | 'icons-only' | 'unexpected-assets' | 'skipped';
+  entitlementsPresent: boolean | 'skipped';
   patchedMarkers: {
     avatar: boolean;
     notice: boolean;
@@ -56,8 +56,21 @@ function readRuntimeBundle(name: 'avatar' | 'notice' | 'preload-bridge' | 'ipc-e
 }
 
 function readPlistJson(plistPath: string): Record<string, unknown> {
-  const xml = execFileSync('plutil', ['-convert', 'json', '-o', '-', plistPath], { encoding: 'utf8' });
-  return JSON.parse(xml) as Record<string, unknown>;
+  if (process.platform === 'darwin') {
+    const xml = execFileSync('plutil', ['-convert', 'json', '-o', '-', plistPath], { encoding: 'utf8' });
+    return JSON.parse(xml) as Record<string, unknown>;
+  }
+  // Minimal XML plist reader for CI checks on non-macOS runners.
+  const xml = fs.readFileSync(plistPath, 'utf8');
+  const versionMatch = /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/.exec(xml);
+  const asarHashMatch =
+    /<key>Resources\/app\.asar<\/key>\s*<dict>[\s\S]*?<key>hash<\/key>\s*<string>([0-9a-fA-F]{64})<\/string>/.exec(xml);
+  return {
+    CFBundleShortVersionString: versionMatch?.[1] ?? 'unknown',
+    ElectronAsarIntegrity: asarHashMatch?.[1]
+      ? { 'Resources/app.asar': { algorithm: 'SHA256', hash: asarHashMatch[1] } }
+      : undefined,
+  };
 }
 
 function writePlistFromJson(plistPath: string, data: Record<string, unknown>): void {
@@ -234,23 +247,31 @@ export function doctorApp(appPath: string): DoctorReport {
   let assetsCarStatus: DoctorReport['assetsCarStatus'] = 'missing';
   const catalogPath = path.join(contents, 'Resources', 'Assets.car');
   if (fs.existsSync(catalogPath)) {
-    const raw = execFileSync('assetutil', ['--info', catalogPath], { encoding: 'utf8' });
-    const entries = JSON.parse(raw) as Array<{ AssetType?: string; Name?: string }>;
-    const unexpected = entries.filter(
-      item =>
-        item.AssetType &&
-        !String(item.Name ?? '').startsWith('AppIcon') &&
-        !String(item.Name ?? '').startsWith('ZZZZPackedAsset'),
-    );
-    assetsCarStatus = unexpected.length > 0 ? 'unexpected-assets' : 'icons-only';
+    if (process.platform !== 'darwin') {
+      assetsCarStatus = 'skipped';
+    } else {
+      const raw = execFileSync('assetutil', ['--info', catalogPath], { encoding: 'utf8' });
+      const entries = JSON.parse(raw) as Array<{ AssetType?: string; Name?: string }>;
+      const unexpected = entries.filter(
+        item =>
+          item.AssetType &&
+          !String(item.Name ?? '').startsWith('AppIcon') &&
+          !String(item.Name ?? '').startsWith('ZZZZPackedAsset'),
+      );
+      assetsCarStatus = unexpected.length > 0 ? 'unexpected-assets' : 'icons-only';
+    }
   }
 
-  let entitlementsPresent = false;
-  try {
-    const ent = execFileSync('codesign', ['-d', '--entitlements', '-', '--xml', appPath]);
-    entitlementsPresent = ent.length > 0;
-  } catch {
-    entitlementsPresent = false;
+  let entitlementsPresent: DoctorReport['entitlementsPresent'] = false;
+  if (process.platform !== 'darwin') {
+    entitlementsPresent = 'skipped';
+  } else {
+    try {
+      const ent = execFileSync('codesign', ['-d', '--entitlements', '-', '--xml', appPath]);
+      entitlementsPresent = ent.length > 0;
+    } catch {
+      entitlementsPresent = false;
+    }
   }
 
   return {
