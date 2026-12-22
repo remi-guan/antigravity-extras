@@ -1,0 +1,39 @@
+{
+  "app": {
+    "source": "/Applications/Antigravity.app",
+    "destination": "~/Applications/Antigravity Better.app",
+    "displayName": "Antigravity Better",
+    "bundleIdentifier": "local.antigravity-better",
+    "iconFileName": "CustomApp.icns",
+    "backupDir": "~/.gemini/antigravity-better/backups"
+  },
+  "avatar": {
+    "enabled": true,
+    "source": "~/.gemini/antigravity-better/avatar.png",
+    "size": 40,
+    "gap": 12,
+    "borderRadius": 6,
+    "background": "#eeeaff",
+    "borderColor": "rgb(126 108 203 / 24%)"
+  },
+  "icon": {
+    "enabled": true,
+    "source": "~/.gemini/antigravity-better/avatar.png",
+    "inset": 90
+  },
+  "notice": {
+    "enabled": true,
+    "fallbackBody": "Task finished. Click to view the reply.",
+    "maxLength": 1000,
+    "retryDelaysMs": [0, 150, 300, 600, 1200, 2000],
+    "staleTranscriptMs": 30000,
+    "sidecar": {
+      "enabled": false,
+      "stateFile": "",
+      "title": "Assistant",
+      "bodyPrefixPattern": "",
+      "maxLength": 48,
+      "suppressPatterns": []
+    }
+  }
+}

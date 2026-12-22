@@ -1,0 +1,30 @@
+{
+  "name": "antigravity-better-mac",
+  "version": "0.1.0",
+  "description": "TypeScript toolkit to customize the macOS Google Antigravity desktop app (avatar, app icon, enriched notifications) via safe ASAR patching.",
+  "type": "module",
+  "license": "MIT",
+  "author": "remi-guan",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/remi-guan/antigravity-better-mac.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "abm": "./dist/cli.js"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/bundle.mjs",
+    "test": "node scripts/bundle.mjs && node --test dist/tests/*.test.js",
+    "abm": "node dist/cli.js",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

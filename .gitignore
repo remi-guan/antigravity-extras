@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+*.log
+*.local.json
+*.plist
+*.icns
+*.app/
+assets/*.png
+assets/*.jpg
+assets/*.jpeg
+assets/*.webp
+config.json
