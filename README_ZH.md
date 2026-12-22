@@ -6,9 +6,9 @@
 
 > 目前支持 **macOS**；后续扩展 Windows / Linux 也会直接留在同一个仓库里维护。
 
-| 双侧对话头像 | Settings › Appearance 图形设置 | 通知摘要与自定义图标 |
+| 双侧对话头像 | Settings › Appearance 图形设置 | 自定义 macOS 图标 |
 | :---: | :---: | :---: |
-| ![双侧对话头像演示](docs/images/demo-chat.png) | ![Appearance 设置面板演示](docs/images/demo-appearance.png) | ![完成通知摘要与自定义图标演示](docs/images/demo-notification.png) |
+| ![双侧对话头像实拍](docs/images/demo-chat.jpg) | ![Appearance 设置面板实拍](docs/images/demo-appearance.jpg) | ![Dock 自定义猫猫图标实拍](docs/images/demo-icon.jpg) |
 
 ## 安装
 
@@ -89,3 +89,4 @@ node dist/cli.js build --install                          # 构建、校验、�
 
 - **AI 示例头像（Gemini-chan）：** 角色设定源自 **ZipZipPipe** 及开源 LLM-chan 社区（CC BY-NC-SA 4.0）的 Gemini 拟人猫娘形象；该张具体插画的原作者链接待补充，如原作者看到欢迎提 Issue 补注或联系移除。
 - **用户示例头像：** `remi-guan` 的个人常用头像（粉色军帽紫发敬礼风格插画，形象接近《东方 Project》蕾米莉亚·斯卡蕾特同人）；原画师出处待确认，如原作者看到欢迎提 Issue 补注或联系移除。
+- **聊天截图背景主题：** [@OrangeOrcaDraws 的 Gemini-chan Elements](https://github.com/OrangeOrcaDraws/gemini-chan-theme)。

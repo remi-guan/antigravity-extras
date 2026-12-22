@@ -6,9 +6,9 @@ Extra desktop features for **Google Antigravity** — dual chat avatars (assista
 
 > Currently supports **macOS**. Windows and Linux support can be added in the same repository without splitting projects.
 
-| Dual Avatars | Settings › Appearance | Notifications & Icon |
+| Dual Avatars | Settings › Appearance | Custom macOS Icon |
 | :---: | :---: | :---: |
-| ![Assistant and user avatars in chat](docs/images/demo-chat.png) | ![Live controls inside Settings > Appearance](docs/images/demo-appearance.png) | ![Final-reply notification preview and custom icon masking](docs/images/demo-notification.png) |
+| ![Assistant and user avatars in chat](docs/images/demo-chat.jpg) | ![Live controls inside Settings > Appearance](docs/images/demo-appearance.jpg) | ![Custom macOS Dock icon](docs/images/demo-icon.jpg) |
 
 ## Install
 
@@ -89,3 +89,4 @@ The preview screenshots in `docs/images/` use the following avatars strictly for
 
 - **Assistant avatar (Gemini-chan):** Character concept inspired by **ZipZipPipe** and the open LLM-chan community (CC BY-NC-SA 4.0). Specific illustration artist attribution is pending confirmation — please open an issue if you are the artist or have the original link.
 - **User avatar:** Personal profile avatar used by `remi-guan` (pink peaked-cap anime portrait, resembling a Remilia Scarlet fan illustration from *Touhou Project*). Original artist attribution is pending confirmation — please open an issue if you are the artist or have the original link.
+- **UI theme in chat screenshot:** [Gemini-chan Elements](https://github.com/OrangeOrcaDraws/gemini-chan-theme) by **@OrangeOrcaDraws**.
