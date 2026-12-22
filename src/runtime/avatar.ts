@@ -161,6 +161,9 @@ function ensurePanelStyles(): void {
       padding: 12px 0;
       border-top: 1px solid var(--border, rgb(128 128 128 / 16%));
     }
+    #${PANEL_ID} .ae-section:last-of-type {
+      padding-bottom: 0;
+    }
     #${PANEL_ID} .ae-row {
       display: flex;
       align-items: center;
@@ -259,10 +262,12 @@ function ensurePanelStyles(): void {
       cursor: pointer;
     }
     #${PANEL_ID} .ae-status {
-      margin-top: 8px;
+      margin-top: 10px;
       font-size: 11px;
       color: var(--muted-foreground, rgb(128 128 128 / 80%));
-      min-height: 16px;
+    }
+    #${PANEL_ID} .ae-status:empty {
+      display: none;
     }
     #${PANEL_ID} .ae-notice-meta {
       margin-top: 10px;
