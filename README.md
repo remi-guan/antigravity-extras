@@ -1,63 +1,84 @@
-# antigravity-better-mac
+[中文](README_ZH.md) · **English**
 
-TypeScript toolkit to customize the **macOS Google Antigravity desktop app** (`Antigravity.app`) via safe `app.asar` patching — zero hardcoded images, colors, sizes, or personal notification filters.
+# Antigravity Extras
 
-> Looking for the single-HTML IDE `workbench.html` mod instead? See [016/Antigravity-Better](https://github.com/016/Antigravity-Better) (whose avatar style-mount concept inspired this project).
+Extra desktop features for **Google Antigravity** — dual chat avatars (assistant on the left, yours on the right), an in-app **Settings › Appearance** control panel, native macOS app icon masking, and enriched completion notifications, with daily automated compatibility checks.
 
-## Features
+> Currently supports **macOS**. Windows and Linux support can be added in the same repository without splitting projects.
 
-- **Configurable reply avatar** (`src/runtime/avatar.ts`) — inject any local PNG/JPG/WebP avatar with custom size, gap, radius, background, and border color. Automatically adapts between inline padding and gutter layout as panes resize.
-- **Native macOS app icon masking** (`swift/app-icon.swift`, `src/icon.ts`) — masks your chosen image into the source app's icon silhouette, builds a full `.icns`, and checks `Assets.car` before archiving so unexpected resources never break silently.
-- **Enriched completion notifications** (`src/runtime/notice.ts`) — reads only the final completed model response from `transcript.jsonl` (never thinking traces or tool calls), retries partial flushes, and supports optional sidecar state/title/suppression rules purely via config.
-- **Safe staged ASAR rebuilds** (`src/asar.ts`, `src/builder.ts`) — verifies input header checksums, supports multi-block SHA-256 integrity hashes, signs the staged bundle with ad-hoc `codesign`, runs `--verify --strict --deep`, and backs up the previous bundle on `--install`.
+| Dual Avatars | Settings › Appearance | Notifications & Icon |
+| :---: | :---: | :---: |
+| ![Assistant and user avatars in chat](docs/images/demo-chat.png) | ![Live controls inside Settings > Appearance](docs/images/demo-appearance.png) | ![Final-reply notification preview and custom icon masking](docs/images/demo-notification.png) |
 
-## Quick Start
+## Install
+
+### Option 1 — Ask your AI (fastest)
+
+Paste this prompt into Antigravity, Claude Code, or Codex:
+
+```text
+Install https://github.com/remi-guan/antigravity-extras for me on this Mac: clone it or download the latest GitHub Release, run install.sh against my installed Antigravity app, ask me which images to use for my assistant avatar and user avatar if needed, and verify the signed bundle passes codesign --verify --strict --deep.
+```
+
+### Option 2 — Download the latest Release
+
+Grab `antigravity-extras-agy-*-macos.tar.gz` from [Releases](https://github.com/remi-guan/antigravity-extras/releases) — no TypeScript build step or manual patching required.
+
+```sh
+tar -xzf antigravity-extras-agy-*-macos.tar.gz
+cd antigravity-extras-agy-*
+sh ./install.sh
+```
+
+> Releases ship only the lightweight `antigravity-extras` patcher and runtime (no proprietary Google binaries are redistributed). `install.sh` checks compatibility with your local `Antigravity.app`, backs up any previous bundle, patches safely, and verifies the signature.
+
+### Option 3 — From source
 
 Requires macOS, Node.js >= 22, and Xcode Command Line Tools (`swift`, `codesign`).
 
-```bash
-npm install
-npm run build
-npm test
-
-# Create ~/.gemini/antigravity-better/config.json from config.example.json
-node dist/cli.js init
+```sh
+git clone https://github.com/remi-guan/antigravity-extras.git
+cd antigravity-extras
+sh ./install.sh
 ```
 
-Edit `~/.gemini/antigravity-better/config.json` to point `avatar.source` / `icon.source` to your local image and tweak colors, sizes, or notification settings.
+Open **`~/Applications/Antigravity Extras.app`**, then go to **Settings › Appearance** to pick images, adjust sizes/radius/backgrounds, and toggle reply notifications live (saved to `~/.gemini/antigravity-extras/config.json`).
 
-```bash
-# Validate config only
-node dist/cli.js check
+## Features
 
-# Dry-run ASAR patch in memory without writing an app bundle
-node dist/cli.js build --dry-run
+| Feature | What it does |
+| --- | --- |
+| **Assistant Avatar** | Adds a configurable avatar to the left of each final AI reply without covering tool logs or code. |
+| **Your Avatar** | Adds a configurable avatar to the right of your messages (rendered outside `overflow: hidden` so bubbles never clip). |
+| **Settings › Appearance UI** | Native-styled card injected directly into Appearance using live theme CSS variables — pick images, adjust size/radius/background, toggle notifications, saved immediately via Electron IPC. |
+| **Custom App Icon** | Masks any local PNG/JPG/WebP to the stock macOS icon silhouette (`swift/app-icon.swift`), generates a full `.icns`, and checks `Assets.car` before archiving. |
+| **Enriched Notifications** | Extracts only the final completed model reply from `transcript.jsonl` (never thinking traces or tool calls). Supports optional sidecar title/suppression rules via config. |
+| **Safe ASAR Rebuilds** | Verifies input header checksums, supports multi-block SHA-256 integrity, refuses accidental version downgrades, preserves entitlements (`--entitlements - --xml`), and runs `codesign --verify --strict --deep`. |
 
-# Build, verify, back up existing destination, and install (refuses to downgrade by default)
-node dist/cli.js build --install
+## Automated Compatibility CI
 
-# Re-patch an existing newer bundle in place without touching its app icon
-node dist/cli.js build --source "~/Applications/Antigravity Better.app" --no-icon --install
+A scheduled GitHub Actions workflow (`.github/workflows/auto-release.yml`) checks the official Antigravity macOS manifest daily:
+
+1. Detects any new Antigravity version and downloads it inside a `macos-latest` runner with SHA-512 verification.
+2. Runs unit tests, `doctor` compatibility checks (`ipcHandlers.js` anchors, `Assets.car` catalog check), and a `--dry-run` ASAR rebuild.
+3. Publishes a lightweight GitHub Release (`dist/` + `install.sh` + `compat.json`) when compatible, or opens a GitHub Issue automatically if Google changes an anchor.
+
+## CLI Reference
+
+```sh
+node dist/cli.js check                        # Validate config.json
+node dist/cli.js doctor --app /Applications/Antigravity.app
+node dist/cli.js check-update                 # Check latest official version
+node dist/cli.js build --dry-run              # Test ASAR patch in memory
+node dist/cli.js build --install              # Build, verify, back up, and install
 ```
 
-Restart the installed `Antigravity Better.app` to apply changes.
-
-## 中文说明
-
-面向 macOS 桌面版 **Antigravity.app** 的 TypeScript 定制工具，把原本分散的 Python / JS 补丁重构成统一配置驱动的工程：
-
-- 所有头像路径、尺寸、圆角、底色、边框色、通知文案与可选 sidecar 过滤规则均通过 `~/.gemini/antigravity-better/config.json` 配置，不再写死。
-- 构建时会先复制原版 `Antigravity.app` 到临时目录，重算 ASAR 哈希、合成 `.icns` 图标并完成 `codesign --verify --strict --deep` 校验，再备份旧版并安装到目标路径。
-- 私人图片、`config.json` 和 `.plist` 默认被 `.gitignore` 忽略，方便直接开源或自用维护。
-
-## Development
-
-```bash
-npm run typecheck
-npm run build
-npm test
-```
+Useful flags for `build`: `--source <path>`, `--dest <path>`, `--display-name <name>`, `--no-icon`, `--allow-downgrade`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Avatar style-mount concept adapted from [016/Antigravity-Better](https://github.com/016/Antigravity-Better) (MIT).
+[MIT](LICENSE) © 2026 remi-guan.
+
+Avatar style-mount concept adapted from [016/Antigravity-Better](https://github.com/016/Antigravity-Better) (MIT). If you are looking for the single-HTML IDE `workbench.html` mod instead, check out that repository.
+
+Antigravity Extras is an unofficial community project. Google and Antigravity are trademarks of their respective owners.

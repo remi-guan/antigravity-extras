@@ -12,6 +12,8 @@ export interface SidecarNoticeRuntimeConfig {
 }
 
 export interface NoticeRuntimeConfig {
+  enabled?: boolean;
+  configPath?: string;
   fallbackBody: string;
   maxLength: number;
   retryDelaysMs: number[];
@@ -122,6 +124,25 @@ export function createNoticeHandler(config: NoticeRuntimeConfig, overrides?: Par
   const sidecarSuppressRes = (config.sidecar?.suppressPatterns ?? []).map(pattern => new RegExp(pattern));
 
   return async function handleNotice(options: NotificationOptions): Promise<NotificationOptions | null> {
+    let enabled = config.enabled ?? true;
+    let fallbackBody = config.fallbackBody;
+
+    if (config.configPath) {
+      try {
+        const live = JSON.parse(await deps.readFile(config.configPath, 'utf8')) as {
+          notice?: { enabled?: boolean; fallbackBody?: string };
+        };
+        if (typeof live.notice?.enabled === 'boolean') enabled = live.notice.enabled;
+        if (typeof live.notice?.fallbackBody === 'string' && live.notice.fallbackBody.trim()) {
+          fallbackBody = live.notice.fallbackBody;
+        }
+      } catch {
+        // Fall back to baked-in runtime config.
+      }
+    }
+
+    if (!enabled) return options;
+
     const completion = COMPLETION_ID_RE.exec(options?.id ?? '');
     if (!completion && !COMPLETION_BODY_RE.test(options?.body ?? '')) {
       return options;
@@ -130,7 +151,7 @@ export function createNoticeHandler(config: NoticeRuntimeConfig, overrides?: Par
     const root = path.join(deps.homedir(), '.gemini', 'antigravity');
     const id = options.payload?.cascadeId ?? completion?.[1];
     const fromSidecarPrefix = Boolean(sidecarPrefixRe && sidecarPrefixRe.test(options.body ?? ''));
-    const fallback: NotificationOptions = { ...options, body: config.fallbackBody };
+    const fallback: NotificationOptions = { ...options, body: fallbackBody };
 
     if (
       typeof id !== 'string' ||

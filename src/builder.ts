@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AsarArchive } from './asar.js';
-import { type BetterConfig, imageFileToDataUrl, toNoticeRuntimeConfig } from './config.js';
+import { type ExtrasConfig, toExtrasRuntimeState, toNoticeRuntimeConfig } from './config.js';
 import { archiveStockAssetCatalog, buildIcnsFromPng, renderMaskedAppIcon } from './icon.js';
 
 export interface BuildOptions {
@@ -12,6 +12,7 @@ export interface BuildOptions {
   install?: boolean;
   allowDowngrade?: boolean;
   stageDir?: string;
+  configPath?: string;
 }
 
 export interface BuildResult {
@@ -22,17 +23,31 @@ export interface BuildResult {
   patchedFiles: string[];
 }
 
+export interface DoctorReport {
+  appPath: string;
+  version: string;
+  headerChecksumValid: boolean;
+  ipcAnchorsOk: boolean;
+  hasPreloadFile: boolean;
+  assetsCarStatus: 'missing' | 'icons-only' | 'unexpected-assets';
+  entitlementsPresent: boolean;
+  patchedMarkers: {
+    avatar: boolean;
+    notice: boolean;
+    bridge: boolean;
+  };
+}
+
 const AVATAR_START = '/* __ABM_AVATAR_START__ */';
 const AVATAR_END = '/* __ABM_AVATAR_END__ */';
 const NOTICE_START = '/* __ABM_NOTICE_START__ */';
 const NOTICE_END = '/* __ABM_NOTICE_END__ */';
 
 function repoRoot(): string {
-  // dist/cli.js sits one level below the package root.
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 }
 
-function readRuntimeBundle(name: 'avatar' | 'notice'): string {
+function readRuntimeBundle(name: 'avatar' | 'notice' | 'preload-bridge' | 'ipc-extras'): string {
   const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'runtime', `${name}.js`);
   if (!fs.existsSync(file)) {
     throw new Error(`Missing runtime bundle ${file}. Run "npm run build" first.`);
@@ -46,7 +61,7 @@ function readPlistJson(plistPath: string): Record<string, unknown> {
 }
 
 function writePlistFromJson(plistPath: string, data: Record<string, unknown>): void {
-  const tempJson = path.join(os.tmpdir(), `abm-info-${process.pid}-${Date.now()}.json`);
+  const tempJson = path.join(os.tmpdir(), `ae-info-${process.pid}-${Date.now()}.json`);
   fs.writeFileSync(tempJson, JSON.stringify(data), 'utf8');
   try {
     execFileSync('plutil', ['-convert', 'xml1', '-o', plistPath, tempJson], { stdio: 'inherit' });
@@ -82,16 +97,13 @@ export function stripExistingAvatarPatch(text: string): string {
   let clean = stripMarkedBlock(text, AVATAR_START, AVATAR_END);
   const legacyMarker = '\n;// Static avatar port of 016/Antigravity-Better';
   const legacyIdx = clean.indexOf(legacyMarker);
-  if (legacyIdx !== -1) {
-    clean = clean.slice(0, legacyIdx);
-  }
+  if (legacyIdx !== -1) clean = clean.slice(0, legacyIdx);
   return clean;
 }
 
 export function stripExistingNoticePatch(text: string): string {
   let clean = stripMarkedBlock(text, NOTICE_START, NOTICE_END);
 
-  // Restore both new-style (__abmHandleNotice) and legacy (geminiNotice) handler hooks.
   const asyncAnchor = "ipcMain.handle('notification:send', async (event, options) => {";
   const syncAnchor = "ipcMain.handle('notification:send', (event, options) => {";
   if (clean.includes(asyncAnchor)) {
@@ -100,9 +112,7 @@ export function stripExistingNoticePatch(text: string): string {
 
   for (const fnName of ['__abmHandleNotice', 'geminiNotice']) {
     const hookBlock = `        if (!remote) {\n            options = await ${fnName}(options);\n            if (!options) return;\n        }\n`;
-    if (clean.includes(hookBlock)) {
-      clean = clean.replace(hookBlock, '');
-    }
+    if (clean.includes(hookBlock)) clean = clean.replace(hookBlock, '');
   }
 
   const legacyNoticeStart = clean.indexOf('\n// Read only the final model response of the current turn');
@@ -110,14 +120,18 @@ export function stripExistingNoticePatch(text: string): string {
     clean = clean.slice(0, legacyNoticeStart);
   } else {
     const legacyFnStart = clean.indexOf('\nfunction geminiLastReply(');
-    if (legacyFnStart !== -1) {
-      clean = clean.slice(0, legacyFnStart);
-    }
+    if (legacyFnStart !== -1) clean = clean.slice(0, legacyFnStart);
   }
   return clean;
 }
 
-export function patchIpcHandlersSource(originalText: string, noticeRuntimeBundle: string, configJson: string): string {
+export function patchIpcHandlersSource(
+  originalText: string,
+  noticeRuntimeBundle: string,
+  noticeConfigJson: string,
+  extrasIpcBundle: string,
+  configPathJson: string,
+): string {
   const baseText = stripExistingNoticePatch(originalText);
   const handlerAnchor = "ipcMain.handle('notification:send', (event, options) => {";
   const notifyAnchor = '        const notification = new electron_1.Notification({';
@@ -138,12 +152,36 @@ export function patchIpcHandlersSource(originalText: string, noticeRuntimeBundle
     notifyAnchor,
     `        if (!remote) {\n            options = await __abmHandleNotice(options);\n            if (!options) return;\n        }\n${notifyAnchor}`,
   );
-  return `${updated}\n${NOTICE_START}\n;const __abmHandleNotice = (() => {\n${noticeRuntimeBundle}\nreturn __abmNoticeRuntime.createNoticeHandler(${configJson});\n})();\n${NOTICE_END}\n`;
+
+  return `${updated}\n${NOTICE_START}
+;const __abmHandleNotice = (() => {
+${noticeRuntimeBundle}
+return __abmNoticeRuntime.createNoticeHandler(${noticeConfigJson});
+})();
+;(() => {
+${extrasIpcBundle}
+__aeIpcExtras.registerExtrasIpcHandlers(electron_1.ipcMain, electron_1.dialog, ${configPathJson});
+})();
+${NOTICE_END}\n`;
 }
 
-export function patchPreloadSource(originalText: string, avatarRuntimeBundle: string, configJson: string): string {
+export function patchPreloadSource(
+  originalText: string,
+  avatarRuntimeBundle: string,
+  preloadBridgeBundle: string,
+  initialStateJson: string,
+): string {
   const baseText = stripExistingAvatarPatch(originalText);
-  return `${baseText}\n${AVATAR_START}\n;(() => {\n${avatarRuntimeBundle}\n__abmAvatarRuntime.mountAvatar(${configJson});\n})();\n${AVATAR_END}\n`;
+  return `${baseText}\n${AVATAR_START}
+;(() => {
+${preloadBridgeBundle}
+__aePreloadBridge.exposeExtrasBridge();
+})();
+;(() => {
+${avatarRuntimeBundle}
+__aeAvatarRuntime.mountExtras(${initialStateJson});
+})();
+${AVATAR_END}\n`;
 }
 
 function formatTimestamp(): string {
@@ -152,7 +190,88 @@ function formatTimestamp(): string {
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
-export function buildApp(config: BetterConfig, options: BuildOptions = {}): BuildResult {
+export function doctorApp(appPath: string): DoctorReport {
+  const contents = path.join(appPath, 'Contents');
+  const asarPath = path.join(contents, 'Resources', 'app.asar');
+  const plistPath = path.join(contents, 'Info.plist');
+  if (!fs.existsSync(asarPath) || !fs.existsSync(plistPath)) {
+    throw new Error(`Antigravity app bundle not found or incomplete: ${appPath}`);
+  }
+
+  const info = readPlistJson(plistPath);
+  const version = String(info.CFBundleShortVersionString ?? 'unknown');
+  const integrityMap = info.ElectronAsarIntegrity as Record<string, { hash: string }> | undefined;
+  const expectedHash = integrityMap?.['Resources/app.asar']?.hash;
+
+  let headerChecksumValid = false;
+  let archive: AsarArchive;
+  try {
+    archive = new AsarArchive(fs.readFileSync(asarPath), expectedHash);
+    headerChecksumValid = true;
+  } catch {
+    archive = new AsarArchive(fs.readFileSync(asarPath));
+  }
+
+  let hasPreloadFile = false;
+  let preloadText = '';
+  try {
+    preloadText = archive.readFile(['dist', 'preload.js']).toString('utf8');
+    hasPreloadFile = true;
+  } catch {
+    hasPreloadFile = false;
+  }
+
+  let ipcAnchorsOk = false;
+  let ipcText = '';
+  try {
+    ipcText = archive.readFile(['dist', 'ipcHandlers.js']).toString('utf8');
+    const cleanIpc = stripExistingNoticePatch(ipcText);
+    const hCount = cleanIpc.split("ipcMain.handle('notification:send', (event, options) => {").length - 1;
+    const nCount = cleanIpc.split('        const notification = new electron_1.Notification({').length - 1;
+    ipcAnchorsOk = hCount === 1 && nCount === 1;
+  } catch {
+    ipcAnchorsOk = false;
+  }
+
+  let assetsCarStatus: DoctorReport['assetsCarStatus'] = 'missing';
+  const catalogPath = path.join(contents, 'Resources', 'Assets.car');
+  if (fs.existsSync(catalogPath)) {
+    const raw = execFileSync('assetutil', ['--info', catalogPath], { encoding: 'utf8' });
+    const entries = JSON.parse(raw) as Array<{ AssetType?: string; Name?: string }>;
+    const unexpected = entries.filter(
+      item =>
+        item.AssetType &&
+        !String(item.Name ?? '').startsWith('AppIcon') &&
+        !String(item.Name ?? '').startsWith('ZZZZPackedAsset'),
+    );
+    assetsCarStatus = unexpected.length > 0 ? 'unexpected-assets' : 'icons-only';
+  }
+
+  let entitlementsPresent = false;
+  try {
+    const ent = execFileSync('codesign', ['-d', '--entitlements', '-', '--xml', appPath]);
+    entitlementsPresent = ent.length > 0;
+  } catch {
+    entitlementsPresent = false;
+  }
+
+  return {
+    appPath,
+    version,
+    headerChecksumValid,
+    ipcAnchorsOk,
+    hasPreloadFile,
+    assetsCarStatus,
+    entitlementsPresent,
+    patchedMarkers: {
+      avatar: preloadText.includes(AVATAR_START) || preloadText.includes('ab-gemini-avatar'),
+      notice: ipcText.includes(NOTICE_START) || ipcText.includes('geminiNotice'),
+      bridge: preloadText.includes('__aePreloadBridge'),
+    },
+  };
+}
+
+export function buildApp(config: ExtrasConfig, options: BuildOptions = {}): BuildResult {
   const sourceApp = config.app.source;
   const sourceContents = path.join(sourceApp, 'Contents');
   const sourceAsarPath = path.join(sourceContents, 'Resources', 'app.asar');
@@ -160,9 +279,6 @@ export function buildApp(config: BetterConfig, options: BuildOptions = {}): Buil
 
   if (!fs.existsSync(sourceAsarPath) || !fs.existsSync(sourcePlistPath)) {
     throw new Error(`Source Antigravity app not found or incomplete at: ${sourceApp}`);
-  }
-  if (config.avatar.enabled && (!config.avatar.source || !fs.existsSync(config.avatar.source))) {
-    throw new Error(`Avatar image not found: ${config.avatar.source || '(empty avatar.source)'}`);
   }
   if (config.icon.enabled && (!config.icon.source || !fs.existsSync(config.icon.source))) {
     throw new Error(`Icon source image not found: ${config.icon.source || '(empty icon.source)'}`);
@@ -191,31 +307,28 @@ export function buildApp(config: BetterConfig, options: BuildOptions = {}): Buil
 
   const archive = new AsarArchive(fs.readFileSync(sourceAsarPath), asarIntegrity.hash);
   const patchedFiles: string[] = [];
+  const resolvedConfigPath =
+    options.configPath ?? path.join(os.homedir(), '.gemini', 'antigravity-extras', 'config.json');
 
-  if (config.avatar.enabled) {
-    const avatarBundle = readRuntimeBundle('avatar');
-    const avatarConfigJson = JSON.stringify({
-      dataUrl: imageFileToDataUrl(config.avatar.source),
-      size: config.avatar.size,
-      gap: config.avatar.gap,
-      borderRadius: config.avatar.borderRadius,
-      background: config.avatar.background,
-      borderColor: config.avatar.borderColor,
-    });
-    archive.patchText(['dist', 'preload.js'], text => patchPreloadSource(text, avatarBundle, avatarConfigJson));
-    patchedFiles.push('dist/preload.js');
-  }
+  const avatarBundle = readRuntimeBundle('avatar');
+  const preloadBridgeBundle = readRuntimeBundle('preload-bridge');
+  const initialStateJson = JSON.stringify(toExtrasRuntimeState(config, resolvedConfigPath));
+  archive.patchText(['dist', 'preload.js'], text =>
+    patchPreloadSource(text, avatarBundle, preloadBridgeBundle, initialStateJson),
+  );
+  patchedFiles.push('dist/preload.js');
 
-  if (config.notice.enabled) {
-    const noticeBundle = readRuntimeBundle('notice');
-    const noticeConfigJson = JSON.stringify(toNoticeRuntimeConfig(config.notice));
-    archive.patchText(['dist', 'ipcHandlers.js'], text => patchIpcHandlersSource(text, noticeBundle, noticeConfigJson));
-    patchedFiles.push('dist/ipcHandlers.js');
-  }
+  const noticeBundle = readRuntimeBundle('notice');
+  const extrasIpcBundle = readRuntimeBundle('ipc-extras');
+  const noticeConfigJson = JSON.stringify(toNoticeRuntimeConfig(config.notice, resolvedConfigPath));
+  archive.patchText(['dist', 'ipcHandlers.js'], text =>
+    patchIpcHandlersSource(text, noticeBundle, noticeConfigJson, extrasIpcBundle, JSON.stringify(resolvedConfigPath)),
+  );
+  patchedFiles.push('dist/ipcHandlers.js');
 
   const tempWork = options.stageDir
     ? path.resolve(options.stageDir)
-    : fs.mkdtempSync(path.join(os.tmpdir(), 'abm-build-'));
+    : fs.mkdtempSync(path.join(os.tmpdir(), 'ae-build-'));
   fs.mkdirSync(tempWork, { recursive: true });
 
   let iconPngPath: string | null = null;

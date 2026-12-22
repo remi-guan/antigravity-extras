@@ -1,0 +1,149 @@
+name: Daily Antigravity Compatibility Check & Release
+
+on:
+  schedule:
+    # Check daily at 02:15 UTC (10:15 CST)
+    - cron: '15 2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'swift/**'
+      - 'scripts/**'
+      - 'install.sh'
+      - 'config.example.json'
+      - 'package.json'
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  check-and-release:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies, typecheck, and test
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Check latest official Antigravity manifest
+        id: manifest
+        run: |
+          node dist/cli.js check-update --json > /tmp/manifest.json
+          cat /tmp/manifest.json
+          VERSION=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/manifest.json","utf8")).version)')
+          URL=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/manifest.json","utf8")).url)')
+          SHA512=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/manifest.json","utf8")).sha512)')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "sha512=$SHA512" >> "$GITHUB_OUTPUT"
+          TAG="agy-${VERSION}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Download official Antigravity and verify compatibility
+        id: compat
+        if: steps.manifest.outputs.exists == 'false' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          curl -fsSL "${{ steps.manifest.outputs.url }}" -o /tmp/Antigravity.zip
+          ACTUAL_SHA=$(openssl dgst -sha512 -binary /tmp/Antigravity.zip | base64)
+          if [ -n "${{ steps.manifest.outputs.sha512 }}" ] && [ "$ACTUAL_SHA" != "${{ steps.manifest.outputs.sha512 }}" ]; then
+            echo "SHA512 mismatch! expected=${{ steps.manifest.outputs.sha512 }} actual=$ACTUAL_SHA" >&2
+            exit 1
+          fi
+          rm -rf /tmp/agy-test && mkdir -p /tmp/agy-test
+          ditto -x -k /tmp/Antigravity.zip /tmp/agy-test
+          APP_PATH=$(find /tmp/agy-test -maxdepth 2 -name "Antigravity.app" | head -n 1)
+          echo "Testing compatibility against: $APP_PATH"
+          node dist/cli.js doctor --app "$APP_PATH" --json > /tmp/doctor.json
+          cat /tmp/doctor.json
+
+          # Generate a minimal 1x1 PNG placeholder so dry-run never touches real artwork.
+          node -e '
+            const fs = require("fs");
+            const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+            fs.writeFileSync("/tmp/placeholder.png", png);
+            const cfg = JSON.parse(fs.readFileSync("config.example.json", "utf8"));
+            cfg.app.source = process.argv[1];
+            cfg.avatar.source = "/tmp/placeholder.png";
+            cfg.userAvatar.source = "/tmp/placeholder.png";
+            cfg.icon.source = "/tmp/placeholder.png";
+            cfg.icon.enabled = false;
+            fs.writeFileSync("/tmp/ci-config.json", JSON.stringify(cfg, null, 2));
+          ' "$APP_PATH"
+          node dist/cli.js build --config /tmp/ci-config.json --dry-run
+
+      - name: Package lightweight release archive
+        if: steps.manifest.outputs.exists == 'false' && success()
+        run: |
+          set -euo pipefail
+          STAGE="/tmp/antigravity-extras-${{ steps.manifest.outputs.tag }}"
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          cp -R dist swift config.example.json install.sh LICENSE README.md README_ZH.md package.json "$STAGE/"
+          chmod +x "$STAGE/install.sh"
+          cat > "$STAGE/compat.json" <<EOF
+          {
+            "antigravityVersion": "${{ steps.manifest.outputs.version }}",
+            "platform": "darwin-arm64",
+            "checkedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          cp "$STAGE/compat.json" /tmp/compat.json
+          tar -czf "/tmp/antigravity-extras-${{ steps.manifest.outputs.tag }}-macos.tar.gz" -C /tmp "antigravity-extras-${{ steps.manifest.outputs.tag }}"
+
+      - name: Publish GitHub Release
+        if: steps.manifest.outputs.exists == 'false' && success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.manifest.outputs.tag }}"
+          VERSION="${{ steps.manifest.outputs.version }}"
+          gh release create "$TAG" \
+            "/tmp/antigravity-extras-${TAG}-macos.tar.gz" \
+            /tmp/compat.json \
+            --title "Antigravity Extras for Antigravity v${VERSION}" \
+            --notes "Automated compatibility check passed for **Google Antigravity v${VERSION}** (macOS arm64).
+
+          This release ships only the lightweight \`antigravity-extras\` patcher & runtime (no Google proprietary app binaries are redistributed).
+
+          ### Quick install
+          \`\`\`sh
+          tar -xzf antigravity-extras-${TAG}-macos.tar.gz
+          cd antigravity-extras-${TAG}
+          sh ./install.sh
+          \`\`\`"
+
+      - name: Open issue if compatibility check failed
+        if: failure() && steps.manifest.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.manifest.outputs.version }}"
+          TITLE="Compatibility check failed for Antigravity v${VERSION}"
+          EXISTING=$(gh issue list --search "in:title \"${TITLE}\"" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$EXISTING" ]; then
+            gh issue create \
+              --title "$TITLE" \
+              --body "The scheduled CI check failed while verifying compatibility with **Google Antigravity v${VERSION}**.
+
+          Run log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi

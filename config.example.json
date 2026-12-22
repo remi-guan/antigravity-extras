@@ -1,24 +1,33 @@
 {
   "app": {
     "source": "/Applications/Antigravity.app",
-    "destination": "~/Applications/Antigravity Better.app",
-    "displayName": "Antigravity Better",
-    "bundleIdentifier": "local.antigravity-better",
+    "destination": "~/Applications/Antigravity Extras.app",
+    "displayName": "Antigravity Extras",
+    "bundleIdentifier": "local.antigravity-extras",
     "iconFileName": "CustomApp.icns",
-    "backupDir": "~/.gemini/antigravity-better/backups"
+    "backupDir": "~/.gemini/antigravity-extras/backups"
   },
   "avatar": {
     "enabled": true,
-    "source": "~/.gemini/antigravity-better/avatar.png",
+    "source": "~/.gemini/antigravity-extras/assistant-avatar.png",
     "size": 40,
     "gap": 12,
     "borderRadius": 6,
     "background": "#eeeaff",
     "borderColor": "rgb(126 108 203 / 24%)"
   },
+  "userAvatar": {
+    "enabled": false,
+    "source": "~/.gemini/antigravity-extras/user-avatar.png",
+    "size": 32,
+    "gap": 10,
+    "borderRadius": 999,
+    "background": "transparent",
+    "borderColor": "rgb(148 163 184 / 35%)"
+  },
   "icon": {
     "enabled": true,
-    "source": "~/.gemini/antigravity-better/avatar.png",
+    "source": "~/.gemini/antigravity-extras/assistant-avatar.png",
     "inset": 90
   },
   "notice": {

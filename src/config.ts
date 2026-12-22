@@ -21,13 +21,24 @@ export interface AvatarConfig {
   borderColor: string;
 }
 
-export interface AvatarRuntimeConfig {
+export interface AvatarSideRuntimeConfig {
+  enabled: boolean;
   dataUrl: string;
   size: number;
   gap: number;
   borderRadius: number;
   background: string;
   borderColor: string;
+}
+
+export interface ExtrasRuntimeState {
+  avatar: AvatarSideRuntimeConfig;
+  userAvatar: AvatarSideRuntimeConfig;
+  notice: {
+    enabled: boolean;
+    fallbackBody: string;
+  };
+  configPath: string;
 }
 
 export interface IconConfig {
@@ -55,6 +66,8 @@ export interface NoticeConfig {
 }
 
 export interface NoticeRuntimeConfig {
+  enabled?: boolean;
+  configPath?: string;
   fallbackBody: string;
   maxLength: number;
   retryDelaysMs: number[];
@@ -68,21 +81,22 @@ export interface NoticeRuntimeConfig {
   };
 }
 
-export interface BetterConfig {
+export interface ExtrasConfig {
   app: AppConfig;
   avatar: AvatarConfig;
+  userAvatar: AvatarConfig;
   icon: IconConfig;
   notice: NoticeConfig;
 }
 
-export const DEFAULT_CONFIG: BetterConfig = {
+export const DEFAULT_CONFIG: ExtrasConfig = {
   app: {
     source: '/Applications/Antigravity.app',
-    destination: '~/Applications/Antigravity Better.app',
-    displayName: 'Antigravity Better',
-    bundleIdentifier: 'local.antigravity-better',
+    destination: '~/Applications/Antigravity Extras.app',
+    displayName: 'Antigravity Extras',
+    bundleIdentifier: 'local.antigravity-extras',
     iconFileName: 'CustomApp.icns',
-    backupDir: '~/.gemini/antigravity-better/backups',
+    backupDir: '~/.gemini/antigravity-extras/backups',
   },
   avatar: {
     enabled: true,
@@ -92,6 +106,15 @@ export const DEFAULT_CONFIG: BetterConfig = {
     borderRadius: 6,
     background: '#eeeaff',
     borderColor: 'rgb(126 108 203 / 24%)',
+  },
+  userAvatar: {
+    enabled: false,
+    source: '',
+    size: 32,
+    gap: 10,
+    borderRadius: 999,
+    background: 'transparent',
+    borderColor: 'rgb(148 163 184 / 35%)',
   },
   icon: {
     enabled: true,
@@ -115,7 +138,7 @@ export const DEFAULT_CONFIG: BetterConfig = {
   },
 };
 
-export const DEFAULT_CONFIG_PATH = path.join(os.homedir(), '.gemini', 'antigravity-better', 'config.json');
+export const DEFAULT_CONFIG_PATH = path.join(os.homedir(), '.gemini', 'antigravity-extras', 'config.json');
 
 export function expandPath(input: string, baseDir?: string): string {
   const trimmed = input.trim();
@@ -170,20 +193,36 @@ function asNumberArray(value: unknown, fallback: number[], label: string): numbe
   return [...value];
 }
 
-export function resolveConfig(raw: unknown, baseDir?: string): BetterConfig {
+function resolveAvatarSection(
+  rawSection: unknown,
+  defaults: AvatarConfig,
+  label: string,
+  baseDir?: string,
+): AvatarConfig {
+  const section = asObject(rawSection, label);
+  return {
+    enabled: asBoolean(section.enabled, defaults.enabled, `${label}.enabled`),
+    source: expandPath(asString(section.source, defaults.source, `${label}.source`), baseDir),
+    size: asNumber(section.size, defaults.size, `${label}.size`, 16, 128),
+    gap: asNumber(section.gap, defaults.gap, `${label}.gap`, 0, 64),
+    borderRadius: asNumber(section.borderRadius, defaults.borderRadius, `${label}.borderRadius`, 0, 999),
+    background: asString(section.background, defaults.background, `${label}.background`),
+    borderColor: asString(section.borderColor, defaults.borderColor, `${label}.borderColor`),
+  };
+}
+
+export function resolveConfig(raw: unknown, baseDir?: string): ExtrasConfig {
   const root = asObject(raw, 'root');
   const app = asObject(root.app, 'app');
-  const avatar = asObject(root.avatar, 'avatar');
   const icon = asObject(root.icon, 'icon');
   const notice = asObject(root.notice, 'notice');
   const sidecar = asObject(notice.sidecar, 'notice.sidecar');
 
-  const resolvedAvatarSource = expandPath(
-    asString(avatar.source, DEFAULT_CONFIG.avatar.source, 'avatar.source'),
-    baseDir,
-  );
+  const resolvedAvatar = resolveAvatarSection(root.avatar, DEFAULT_CONFIG.avatar, 'avatar', baseDir);
+  const resolvedUserAvatar = resolveAvatarSection(root.userAvatar, DEFAULT_CONFIG.userAvatar, 'userAvatar', baseDir);
+
   const rawIconSource = asString(icon.source, DEFAULT_CONFIG.icon.source, 'icon.source');
-  const resolvedIconSource = expandPath(rawIconSource, baseDir) || resolvedAvatarSource;
+  const resolvedIconSource = expandPath(rawIconSource, baseDir) || resolvedAvatar.source;
 
   const sidecarEnabled = asBoolean(sidecar.enabled, DEFAULT_CONFIG.notice.sidecar.enabled, 'notice.sidecar.enabled');
   const sidecarBodyPrefix = asString(
@@ -198,12 +237,8 @@ export function resolveConfig(raw: unknown, baseDir?: string): BetterConfig {
   );
 
   // Validate regex patterns up front so broken config fails fast before patching.
-  if (sidecarBodyPrefix) {
-    new RegExp(sidecarBodyPrefix, 'i');
-  }
-  for (const pattern of suppressPatterns) {
-    new RegExp(pattern);
-  }
+  if (sidecarBodyPrefix) new RegExp(sidecarBodyPrefix, 'i');
+  for (const pattern of suppressPatterns) new RegExp(pattern);
 
   const iconFileName = asString(app.iconFileName, DEFAULT_CONFIG.app.iconFileName, 'app.iconFileName');
   if (!iconFileName || iconFileName.includes('/') || !iconFileName.endsWith('.icns')) {
@@ -219,15 +254,8 @@ export function resolveConfig(raw: unknown, baseDir?: string): BetterConfig {
       iconFileName,
       backupDir: expandPath(asString(app.backupDir, DEFAULT_CONFIG.app.backupDir, 'app.backupDir'), baseDir),
     },
-    avatar: {
-      enabled: asBoolean(avatar.enabled, DEFAULT_CONFIG.avatar.enabled, 'avatar.enabled'),
-      source: resolvedAvatarSource,
-      size: asNumber(avatar.size, DEFAULT_CONFIG.avatar.size, 'avatar.size', 16, 128),
-      gap: asNumber(avatar.gap, DEFAULT_CONFIG.avatar.gap, 'avatar.gap', 0, 64),
-      borderRadius: asNumber(avatar.borderRadius, DEFAULT_CONFIG.avatar.borderRadius, 'avatar.borderRadius', 0, 64),
-      background: asString(avatar.background, DEFAULT_CONFIG.avatar.background, 'avatar.background'),
-      borderColor: asString(avatar.borderColor, DEFAULT_CONFIG.avatar.borderColor, 'avatar.borderColor'),
-    },
+    avatar: resolvedAvatar,
+    userAvatar: resolvedUserAvatar,
     icon: {
       enabled: asBoolean(icon.enabled, DEFAULT_CONFIG.icon.enabled, 'icon.enabled'),
       source: resolvedIconSource,
@@ -260,11 +288,11 @@ export function resolveConfig(raw: unknown, baseDir?: string): BetterConfig {
   };
 }
 
-export function loadConfig(configPath = DEFAULT_CONFIG_PATH): { config: BetterConfig; path: string } {
+export function loadConfig(configPath = DEFAULT_CONFIG_PATH): { config: ExtrasConfig; path: string } {
   const resolvedPath = expandPath(configPath);
   if (!existsSync(resolvedPath)) {
     throw new Error(
-      `Config file not found: ${resolvedPath}\nRun "abm init" to create a starter config, or pass --config <path>.`,
+      `Config file not found: ${resolvedPath}\nRun "node dist/cli.js init" to create a starter config, or pass --config <path>.`,
     );
   }
   const parsed: unknown = JSON.parse(readFileSync(resolvedPath, 'utf8'));
@@ -274,8 +302,10 @@ export function loadConfig(configPath = DEFAULT_CONFIG_PATH): { config: BetterCo
   };
 }
 
-export function toNoticeRuntimeConfig(notice: NoticeConfig): NoticeRuntimeConfig {
+export function toNoticeRuntimeConfig(notice: NoticeConfig, configPath?: string): NoticeRuntimeConfig {
   const base: NoticeRuntimeConfig = {
+    enabled: notice.enabled,
+    configPath,
     fallbackBody: notice.fallbackBody,
     maxLength: notice.maxLength,
     retryDelaysMs: notice.retryDelaysMs,
@@ -301,6 +331,7 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 export function imageFileToDataUrl(filePath: string): string {
+  if (!filePath || !existsSync(filePath)) return '';
   const ext = path.extname(filePath).toLowerCase();
   const mime = MIME_BY_EXT[ext];
   if (!mime) {
@@ -308,4 +339,32 @@ export function imageFileToDataUrl(filePath: string): string {
   }
   const data = readFileSync(filePath);
   return `data:${mime};base64,${data.toString('base64')}`;
+}
+
+export function toExtrasRuntimeState(config: ExtrasConfig, configPath: string): ExtrasRuntimeState {
+  return {
+    avatar: {
+      enabled: config.avatar.enabled,
+      dataUrl: config.avatar.source ? imageFileToDataUrl(config.avatar.source) : '',
+      size: config.avatar.size,
+      gap: config.avatar.gap,
+      borderRadius: config.avatar.borderRadius,
+      background: config.avatar.background,
+      borderColor: config.avatar.borderColor,
+    },
+    userAvatar: {
+      enabled: config.userAvatar.enabled,
+      dataUrl: config.userAvatar.source ? imageFileToDataUrl(config.userAvatar.source) : '',
+      size: config.userAvatar.size,
+      gap: config.userAvatar.gap,
+      borderRadius: config.userAvatar.borderRadius,
+      background: config.userAvatar.background,
+      borderColor: config.userAvatar.borderColor,
+    },
+    notice: {
+      enabled: config.notice.enabled,
+      fallbackBody: config.notice.fallbackBody,
+    },
+    configPath,
+  };
 }
