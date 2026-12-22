@@ -82,3 +82,10 @@ node dist/cli.js build --install                          # 构建、校验、�
 头像样式挂载思路参考了 [016/Antigravity-Better](https://github.com/016/Antigravity-Better)（MIT）；如果你需要的是基于单 HTML 文件修改 IDE 版 `workbench.html` 的方案，请移步原项目。
 
 本项目为非官方社区工具，Google 和 Antigravity 为其各自所有者的商标。
+
+## 图片出处
+
+`docs/images/` 中的演示截图仅用于界面效果展示，安装包本身不包含任何头像图片：
+
+- **AI 示例头像（Gemini-chan）：** 角色设定源自 **ZipZipPipe** 及开源 LLM-chan 社区（CC BY-NC-SA 4.0）的 Gemini 拟人猫娘形象；该张具体插画的原作者链接待补充，如原作者看到欢迎提 Issue 补注或联系移除。
+- **用户示例头像：** `remi-guan` 的个人常用头像（粉色军帽紫发敬礼风格插画，形象接近《东方 Project》蕾米莉亚·斯卡蕾特同人）；原画师出处待确认，如原作者看到欢迎提 Issue 补注或联系移除。

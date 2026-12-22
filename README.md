@@ -82,3 +82,10 @@ Useful flags for `build`: `--source <path>`, `--dest <path>`, `--display-name <n
 Avatar style-mount concept adapted from [016/Antigravity-Better](https://github.com/016/Antigravity-Better) (MIT). If you are looking for the single-HTML IDE `workbench.html` mod instead, check out that repository.
 
 Antigravity Extras is an unofficial community project. Google and Antigravity are trademarks of their respective owners.
+
+## Image Credits
+
+The preview screenshots in `docs/images/` use the following avatars strictly for visual demonstration (neither image is bundled with the installer):
+
+- **Assistant avatar (Gemini-chan):** Character concept inspired by **ZipZipPipe** and the open LLM-chan community (CC BY-NC-SA 4.0). Specific illustration artist attribution is pending confirmation — please open an issue if you are the artist or have the original link.
+- **User avatar:** Personal profile avatar used by `remi-guan` (pink peaked-cap anime portrait, resembling a Remilia Scarlet fan illustration from *Touhou Project*). Original artist attribution is pending confirmation — please open an issue if you are the artist or have the original link.
