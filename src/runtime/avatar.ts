@@ -41,6 +41,11 @@ function safeCssUrl(dataUrl: string): string {
   return dataUrl.replace(/"/g, '%22').replace(/\n/g, '');
 }
 
+function safeCssValue(raw: string, fallback: string): string {
+  const cleaned = raw.replace(/[;{}\\/"'<>\n\r]/g, '').trim().slice(0, 80);
+  return cleaned || fallback;
+}
+
 function buildAvatarCss(state: ExtrasRuntimeState): string {
   const chunks: string[] = [];
 
@@ -71,8 +76,8 @@ function buildAvatarCss(state: ExtrasRuntimeState): string {
         width: var(--ae-ai-size);
         height: var(--ae-ai-size);
         border-radius: ${borderRadius}px;
-        background: ${background} url("${safeCssUrl(dataUrl)}") center / contain no-repeat;
-        box-shadow: inset 0 0 0 1px ${borderColor};
+        background: ${safeCssValue(background, 'transparent')} url("${safeCssUrl(dataUrl)}") center / contain no-repeat;
+        box-shadow: inset 0 0 0 1px ${safeCssValue(borderColor, 'transparent')};
         pointer-events: none;
       }
       ${REPLY_SELECTOR}[data-ae-gutter] {
@@ -106,8 +111,8 @@ function buildAvatarCss(state: ExtrasRuntimeState): string {
         width: var(--ae-user-size);
         height: var(--ae-user-size);
         border-radius: ${borderRadius}px;
-        background: ${background} url("${safeCssUrl(dataUrl)}") center / cover no-repeat;
-        box-shadow: inset 0 0 0 1px ${borderColor};
+        background: ${safeCssValue(background, 'transparent')} url("${safeCssUrl(dataUrl)}") center / cover no-repeat;
+        box-shadow: inset 0 0 0 1px ${safeCssValue(borderColor, 'transparent')};
         pointer-events: none;
       }
     `);
@@ -550,7 +555,13 @@ export function mountExtras(initialState: ExtrasRuntimeState, injectedBridge?: E
     head.append(title, sub);
     card.appendChild(head);
 
-    renderAvatarSection(card, 'avatar', 'Assistant Avatar', 'Shown on the left of replies', false);
+    renderAvatarSection(
+      card,
+      'avatar',
+      'Assistant Avatar',
+      'Left of replies · re-run install.sh to refresh Dock icon',
+      false,
+    );
     renderAvatarSection(card, 'userAvatar', 'Your Avatar', 'Shown on the right of your messages', true);
 
     const noticeSec = document.createElement('div');

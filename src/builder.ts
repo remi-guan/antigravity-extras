@@ -201,6 +201,24 @@ function formatTimestamp(): string {
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
+export function pruneBackups(backupDir: string, keep = 2): string[] {
+  if (!fs.existsSync(backupDir) || keep < 0) return [];
+  const entries = fs
+    .readdirSync(backupDir, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^\d{8}-\d{6}$/.test(entry.name))
+    .map(entry => entry.name)
+    .sort()
+    .reverse();
+
+  const removed: string[] = [];
+  for (const name of entries.slice(keep)) {
+    const target = path.join(backupDir, name);
+    fs.rmSync(target, { recursive: true, force: true });
+    removed.push(target);
+  }
+  return removed;
+}
+
 export function doctorApp(appPath: string): DoctorReport {
   const contents = path.join(appPath, 'Contents');
   const asarPath = path.join(contents, 'Resources', 'app.asar');
@@ -299,8 +317,11 @@ export function buildApp(config: ExtrasConfig, options: BuildOptions = {}): Buil
   if (!fs.existsSync(sourceAsarPath) || !fs.existsSync(sourcePlistPath)) {
     throw new Error(`Source Antigravity app not found or incomplete at: ${sourceApp}`);
   }
-  if (config.icon.enabled && (!config.icon.source || !fs.existsSync(config.icon.source))) {
-    throw new Error(`Icon source image not found: ${config.icon.source || '(empty icon.source)'}`);
+  const shouldPatchIcon = Boolean(config.icon.enabled && config.icon.source && fs.existsSync(config.icon.source));
+  if (config.icon.enabled && !shouldPatchIcon) {
+    console.warn(
+      `Skipping custom icon: image not found at ${config.icon.source || '(empty icon.source)'}. Choose an image in Settings > Appearance and re-run install.sh.`,
+    );
   }
 
   const info = readPlistJson(sourcePlistPath);
@@ -351,7 +372,7 @@ export function buildApp(config: ExtrasConfig, options: BuildOptions = {}): Buil
   fs.mkdirSync(tempWork, { recursive: true });
 
   let iconPngPath: string | null = null;
-  if (config.icon.enabled) {
+  if (shouldPatchIcon) {
     iconPngPath = path.join(tempWork, 'app-icon.png');
     const swiftScript = path.join(repoRoot(), 'swift', 'app-icon.swift');
     renderMaskedAppIcon({
@@ -372,7 +393,7 @@ export function buildApp(config: ExtrasConfig, options: BuildOptions = {}): Buil
   info.CFBundleIdentifier = config.app.bundleIdentifier;
   delete info.CFBundleURLTypes;
   delete info.CFBundleDocumentTypes;
-  if (config.icon.enabled) {
+  if (shouldPatchIcon) {
     delete info.CFBundleIconName;
     info.CFBundleIconFile = config.app.iconFileName;
   }
@@ -387,7 +408,7 @@ export function buildApp(config: ExtrasConfig, options: BuildOptions = {}): Buil
   fs.rmSync(stagedApp, { recursive: true, force: true });
   execFileSync('ditto', [sourceApp, stagedApp], { stdio: 'inherit' });
 
-  if (config.icon.enabled && iconPngPath) {
+  if (shouldPatchIcon && iconPngPath) {
     const icnsPath = path.join(stagedResources, config.app.iconFileName);
     buildIcnsFromPng(iconPngPath, icnsPath);
     fs.copyFileSync(icnsPath, path.join(stagedResources, 'icon.icns'));
@@ -433,6 +454,7 @@ export function buildApp(config: ExtrasConfig, options: BuildOptions = {}): Buil
   try {
     execFileSync('ditto', [stagedApp, destination], { stdio: 'inherit' });
     execFileSync('codesign', ['--verify', '--strict', '--deep', destination], { stdio: 'inherit' });
+    pruneBackups(config.app.backupDir, 2);
   } catch (error) {
     if (backupApp && fs.existsSync(backupApp) && !fs.existsSync(destination)) {
       fs.renameSync(backupApp, destination);

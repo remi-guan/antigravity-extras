@@ -22,11 +22,11 @@
 
 ### 方式二：下载最新 Release
 
-直接前往 [Releases](https://github.com/remi-guan/antigravity-extras/releases) 下载 `antigravity-extras-agy-*-macos.tar.gz`，无需自己装 TypeScript 或手动打包：
+直接前往 [Releases](https://github.com/remi-guan/antigravity-extras/releases) 下载 `antigravity-extras-v*-agy-*-macos.tar.gz`，无需自己装 TypeScript 或手动打包：
 
 ```sh
-tar -xzf antigravity-extras-agy-*-macos.tar.gz
-cd antigravity-extras-agy-*
+tar -xzf antigravity-extras-v*-agy-*-macos.tar.gz
+cd antigravity-extras-v*-agy-*
 sh ./install.sh
 ```
 
@@ -60,8 +60,8 @@ sh ./install.sh
 仓库配置了每日定时的 GitHub Actions（`.github/workflows/auto-release.yml`）：
 
 1. 每天检查官方 Antigravity macOS 更新清单，发现新版后在 `ubuntu-latest` 下载并校验 SHA-512。
-2. 自动运行单元测试、`doctor` 兼容体检（`ipcHandlers.js` 锚点、`Assets.car` 检查）以及 `--dry-run` 打包验证。
-3. 验证通过自动发布轻量化 GitHub Release（`dist/` + `install.sh` + `compat.json`）；若上游改动导致兼容失败，自动开 Issue 提醒修复。
+2. 自动运行单元测试、`doctor` 兼容体检（`ipcHandlers.js` 锚点与 ASAR 哈希；`Assets.car` 检查在用户本机执行 `install.sh` 时把关）以及 `--dry-run` 打包验证。
+3. 验证通过自动发布轻量化 GitHub Release（`v<工具版本>-agy-<官方版本>`，含 `dist/` + `install.sh` + `compat.json`）；若上游改动导致兼容失败，自动开 Issue 提醒修复。
 
 ## 常用 CLI 命令
 

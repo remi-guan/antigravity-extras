@@ -1,6 +1,6 @@
 {
   "name": "antigravity-extras",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "TypeScript toolkit adding configurable assistant/user avatars, custom app icons, enriched notifications, and an Appearance settings panel to Google Antigravity.",
   "type": "module",
   "license": "MIT",

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { compareVersions, patchIpcHandlersSource, patchPreloadSource } from '../src/builder.js';
+import { compareVersions, patchIpcHandlersSource, patchPreloadSource, pruneBackups } from '../src/builder.js';
 
 test('compareVersions compares dotted numeric versions', () => {
   assert.equal(compareVersions('2.39.0', '2.42.0'), -1);
@@ -49,4 +52,21 @@ function geminiLastReply() { return null; }
   assert.ok(twice.includes('__aeIpcExtras.registerExtrasIpcHandlers'));
   assert.ok(twice.includes('"maxLength":200'));
   assert.ok(!twice.includes('"maxLength":100'));
+});
+
+test('pruneBackups keeps only the newest timestamped backups', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-prune-'));
+  try {
+    for (const name of ['20261223-070454', '20261223-070547', '20261223-070906', '20261223-071400', 'notes']) {
+      fs.mkdirSync(path.join(tmp, name));
+    }
+    const removed = pruneBackups(tmp, 2);
+    assert.equal(removed.length, 2);
+    assert.deepEqual(
+      fs.readdirSync(tmp).sort(),
+      ['20261223-070906', '20261223-071400', 'notes'],
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

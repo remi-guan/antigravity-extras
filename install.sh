@@ -8,16 +8,33 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 CONFIG_DIR="${HOME}/.gemini/antigravity-extras"
 CONFIG_FILE="${CONFIG_DIR}/config.json"
 SOURCE_APP="/Applications/Antigravity.app"
+EXTRA_ARGS=""
 
-for arg in "$@"; do
-  case "$arg" in
-    --source=*) SOURCE_APP="${arg#--source=}" ;;
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --source=*)
+      SOURCE_APP="${1#--source=}"
+      shift
+      ;;
+    --source)
+      if [ "$#" -lt 2 ]; then
+        echo "Flag --source requires a path" >&2
+        exit 1
+      fi
+      SOURCE_APP="$2"
+      shift 2
+      ;;
+    *)
+      # Preserve additional flags safely without reparsing --source.
+      EXTRA_ARGS="${EXTRA_ARGS} \"$1\""
+      shift
+      ;;
   esac
 done
 
 if [ ! -d "$SOURCE_APP" ]; then
   echo "Antigravity app not found at: $SOURCE_APP" >&2
-  echo "Install Google Antigravity first, or pass --source=/path/to/Antigravity.app" >&2
+  echo "Install Google Antigravity first, or pass --source /path/to/Antigravity.app" >&2
   exit 1
 fi
 
@@ -44,6 +61,7 @@ echo "Checking app compatibility..."
 node dist/cli.js doctor --app "$SOURCE_APP"
 
 echo "Building and installing Antigravity Extras..."
-node dist/cli.js build --config "$CONFIG_FILE" --source "$SOURCE_APP" --install "$@"
+eval "node dist/cli.js build --config \"\$CONFIG_FILE\" --source \"\$SOURCE_APP\" --install ${EXTRA_ARGS}"
 
 echo "Done. Open ~/Applications/Antigravity Extras.app and configure avatars in Settings > Appearance."
+echo "Tip: after changing your assistant avatar, re-run install.sh with icon.enabled=true to refresh the Dock icon."

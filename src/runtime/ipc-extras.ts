@@ -65,6 +65,12 @@ function str(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
 
+function cssToken(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const cleaned = value.replace(/[;{}\\/"'<>\n\r]/g, '').trim().slice(0, 80);
+  return cleaned || fallback;
+}
+
 function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
@@ -155,8 +161,8 @@ export function registerExtrasIpcHandlers(
         size: clamp(incoming.size, clamp(existing.size, defaults.size, 16, 128), 16, 128),
         gap: clamp(incoming.gap, clamp(existing.gap, defaults.gap, 0, 64), 0, 64),
         borderRadius: clamp(incoming.borderRadius, clamp(existing.borderRadius, defaults.borderRadius, 0, 999), 0, 999),
-        background: str(incoming.background, str(existing.background, defaults.background)),
-        borderColor: str(incoming.borderColor, str(existing.borderColor, defaults.borderColor)),
+        background: cssToken(incoming.background, cssToken(existing.background, defaults.background)),
+        borderColor: cssToken(incoming.borderColor, cssToken(existing.borderColor, defaults.borderColor)),
       };
     }
 

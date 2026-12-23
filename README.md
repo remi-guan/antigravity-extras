@@ -22,11 +22,11 @@ Install https://github.com/remi-guan/antigravity-extras for me on this Mac: clon
 
 ### Option 2 — Download the latest Release
 
-Grab `antigravity-extras-agy-*-macos.tar.gz` from [Releases](https://github.com/remi-guan/antigravity-extras/releases) — no TypeScript build step or manual patching required.
+Grab `antigravity-extras-v*-agy-*-macos.tar.gz` from [Releases](https://github.com/remi-guan/antigravity-extras/releases) — no TypeScript build step or manual patching required.
 
 ```sh
-tar -xzf antigravity-extras-agy-*-macos.tar.gz
-cd antigravity-extras-agy-*
+tar -xzf antigravity-extras-v*-agy-*-macos.tar.gz
+cd antigravity-extras-v*-agy-*
 sh ./install.sh
 ```
 
@@ -60,8 +60,8 @@ Open **`~/Applications/Antigravity Extras.app`**, then go to **Settings › Appe
 A scheduled GitHub Actions workflow (`.github/workflows/auto-release.yml`) checks the official Antigravity macOS manifest daily:
 
 1. Detects any new Antigravity version and downloads it inside an `ubuntu-latest` runner with SHA-512 verification.
-2. Runs unit tests, `doctor` compatibility checks (`ipcHandlers.js` anchors, `Assets.car` catalog check), and a `--dry-run` ASAR rebuild.
-3. Publishes a lightweight GitHub Release (`dist/` + `install.sh` + `compat.json`) when compatible, or opens a GitHub Issue automatically if Google changes an anchor.
+2. Runs unit tests, `doctor` compatibility checks (`ipcHandlers.js` anchors and ASAR integrity; macOS-only `Assets.car` check runs locally inside `install.sh`), and a `--dry-run` ASAR rebuild.
+3. Publishes a lightweight GitHub Release (`v<pkg>-agy-<version>`, containing `dist/` + `install.sh` + `compat.json`) when compatible, or opens a GitHub Issue automatically if Google changes an anchor.
 
 ## CLI Reference
 

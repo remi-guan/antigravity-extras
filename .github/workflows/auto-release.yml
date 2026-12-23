@@ -14,6 +14,7 @@ on:
       - 'install.sh'
       - 'config.example.json'
       - 'package.json'
+      - '.github/workflows/auto-release.yml'
 
 permissions:
   contents: write
@@ -48,12 +49,14 @@ jobs:
           node dist/cli.js check-update --json > /tmp/manifest.json
           cat /tmp/manifest.json
           VERSION=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/manifest.json","utf8")).version)')
+          PKG_VERSION=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("package.json","utf8")).version)')
           URL=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/manifest.json","utf8")).url)')
           SHA512=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/manifest.json","utf8")).sha512)')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "pkg_version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "sha512=$SHA512" >> "$GITHUB_OUTPUT"
-          TAG="agy-${VERSION}"
+          TAG="v${PKG_VERSION}-agy-${VERSION}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -124,7 +127,7 @@ jobs:
           gh release create "$TAG" \
             "/tmp/antigravity-extras-${TAG}-macos.tar.gz" \
             /tmp/compat.json \
-            --title "Antigravity Extras for Antigravity v${VERSION}" \
+            --title "Antigravity Extras v${{ steps.manifest.outputs.pkg_version }} (for Antigravity v${VERSION})" \
             --notes "Automated compatibility check passed for **Google Antigravity v${VERSION}** (macOS arm64).
 
           This release ships only the lightweight \`antigravity-extras\` patcher & runtime (no Google proprietary app binaries are redistributed).

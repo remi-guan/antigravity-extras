@@ -26,7 +26,7 @@
     "borderColor": "rgb(148 163 184 / 30%)"
   },
   "icon": {
-    "enabled": true,
+    "enabled": false,
     "source": "~/.gemini/antigravity-extras/assistant-avatar.png",
     "inset": 90
   },
